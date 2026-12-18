@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#392946"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./assets/icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<title>A Parliament of Treasures</title>
+</head>
+<body>
+<div id="root">
+<header class="masthead"><div><div class="eyebrow">A PARLIAMENT OF</div><h1>Treasures</h1></div><div class="header-right"><span class="save-indicator" id="saveStatus">Opening save…</span><div class="currency"><span aria-hidden="true">✦</span> <strong id="balance">0</strong><small>Bookmarks</small></div></div></header>
+<nav aria-label="Game sections"><button class="tab active" data-tab="play">Mahjong</button><button class="tab" data-tab="house">The Parlour</button><button class="tab" data-tab="settings">Settings</button></nav>
+<main>
+<section id="play" class="page">
+<div class="play-toolbar"><div><p id="modeTitle" class="section-kicker">TREASURE HUNT</p><h2 id="layoutTitle">The Little Nook</h2><p class="muted" id="boardSummary"></p></div><button id="newGame" class="secondary">New puzzle</button></div>
+<div class="game-grid">
+<div class="game-main"><div class="board-shell" id="boardShell"><div id="board" role="group" aria-label="Mahjong puzzle"></div><div id="finish" class="finish" hidden><img src="./assets/owl-figurine.png" alt="Amethyst owl figurine"><h2>Beautifully done!</h2><p id="finishText"></p><button id="playAgain" class="primary">Play again</button><button class="secondary" id="visitParlour">Visit the Parlour</button></div></div>
+<div class="controls"><button id="hint">Hint</button><button id="undo">Undo</button><button id="shuffle">Shuffle</button><button id="restart">Restart</button></div><p id="gameMessage" class="message" role="status" aria-live="polite"></p></div>
+<aside class="companion"><div class="companion-art"><img id="companionOwl" src="./assets/bramble.png" alt="Bramble, a barn owl"></div><h3>Bramble</h3><p id="owlText">A little company for your puzzle.</p><div class="divider"></div><p class="section-kicker">THE DISCOVERY</p><p id="discoveryText">Clear the tiles to discover the treasure beneath.</p></aside>
+</div></section>
+<section id="house" class="page" hidden><div class="play-toolbar"><div><p class="section-kicker">YOUR HOME</p><h2>The Violet Parlour</h2><p class="muted">A little corner for your discoveries.</p></div></div>
+<div class="parlour"><div class="wallpaper"></div><div class="window"><div class="windowlight"></div></div><div class="floor"></div><div class="chair"><div class="chair-back"></div><div class="chair-seat"></div></div><div class="table"><div class="table-top"></div><button id="displaySlot" aria-label="Change treasure display"><img id="displayImg" src="./assets/owl-figurine.png" alt="Amethyst owl" hidden><span id="emptySlot">+</span></button></div><img class="room-owl" src="./assets/bramble.png" alt="Bramble perched in the parlour"></div>
+<div class="collection-card"><img src="./assets/owl-figurine.png" alt="Amethyst Owl"><div><p class="section-kicker">AMETHYST COLLECTION</p><h3>Amethyst Owl</h3><p id="ownership">Complete a treasure hunt to discover this keepsake.</p></div><button id="placeBtn" class="secondary" disabled>Display</button></div></section>
+<section id="settings" class="page" hidden><h2>Settings &amp; saves</h2><div class="settings-card"><h3>Comfort</h3><label class="switchline">Show available tile emphasis <input type="checkbox" id="showFree"></label><label class="switchline">Animate Bramble <input type="checkbox" id="motion"></label></div>
+<div class="settings-card"><h3>Protect your progress</h3><p>Export a backup to Files and keep it somewhere safe. This prototype saves on this device; it does not automatically sync between devices.</p><div class="button-row"><button id="exportSave" class="primary">Export backup</button><button id="importSave" class="secondary">Restore backup</button><input type="file" id="fileInput" accept=".json,application/json" hidden></div><p id="storageStatus" class="muted" role="status"></p><button id="requestPersist" class="secondary">Request persistent storage</button></div>
+<div class="settings-card"><h3>Install &amp; offline play</h3><p>Open the HTTPS-hosted game in Safari, add it to your Home Screen, and wait until offline readiness is confirmed.</p><p id="offlineStatus" role="status">Checking offline availability…</p><button id="updateBtn" class="primary" hidden>Apply downloaded update</button><p class="muted">Feasibility prototype · v0.1.0</p></div><p id="settingsMessage" role="status"></p></section>
+</main>
+<footer><span>Made for peaceful play.</span><span>Prototype 0.1.0</span></footer>
+</div>
+<dialog id="newDialog"><form method="dialog"><h2>Choose a puzzle</h2><p>Starting a new puzzle replaces the current unfinished board.</p><fieldset><legend>Arrangement</legend><label><input name="layout" type="radio" value="petite" checked> The Little Nook <span>48 tiles</span></label><label><input name="layout" type="radio" value="grand"> Grand Cabinet <span>144 tiles</span></label></fieldset><fieldset><legend>Play style</legend><label><input name="hunt" type="radio" value="yes" checked> Treasure Hunt</label><label><input name="hunt" type="radio" value="no"> Classic Mahjong</label></fieldset><div class="button-row"><button value="cancel" class="secondary">Cancel</button><button value="start" class="primary">Begin puzzle</button></div></form></dialog>
+<script type="module" src="./app.mjs"></script>
+</body></html>
