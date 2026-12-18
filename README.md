@@ -1,4 +1,6 @@
-# A Parliament of Treasures — iPad feasibility prototype 0.1.0
+# A Parliament of Treasures — Art & Tile Cabinet v0.2.0
+
+See **RELEASE-NOTES.md** for the current revision, migration tests and ranked competition backlog. The original feasibility information below is retained as context.
 
 This is a deliberately small **working-candidate technical prototype**, not the finished game. It is designed to prove the iPad installation, rendering, Mahjong rules, reward transaction, local save and offline architecture before substantial art production.
 

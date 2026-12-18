@@ -1,5 +1,8 @@
-export const VERSION = '0.1.0';
-export const SAVE_VERSION = 2;
+export const VERSION = '0.2.0';
+export const SAVE_VERSION = 3;
+export const TILE_SETS={classic:{name:'Classic Ivory'},violet:{name:'Violet Porcelain',requires:'amethyst-owl'}};
+export function hasTileSet(state,id){return !!TILE_SETS[id]&&(!TILE_SETS[id].requires||state.owned.includes(TILE_SETS[id].requires));}
+export function selectTileSet(state,id){if(!hasTileSet(state,id))return null;return {...state,tileSet:id};}
 const EPS = 1e-6;
 export const FACES = {};
 for (let n = 1; n <= 9; n++) for (const [code, suit] of [['d','Dots'],['b','Bamboo'],['c','Characters']]) {
@@ -88,7 +91,7 @@ export function newGame(layout,seed,id,hunt=false){
   const {tiles}=generate(layout,seed);
   return {id,layout,seed,hunt,original:tiles,tiles,history:[],moves:0,hints:0,shuffles:0,completed:false};
 }
-export function freshState(seed,id){return {schema:SAVE_VERSION,bookmarks:0,totalClears:0,owned:[],display:null,motion:true,showFree:true,game:newGame('petite',seed,id,true)};}
+export function freshState(seed,id){return {schema:SAVE_VERSION,bookmarks:0,totalClears:0,owned:[],display:null,motion:true,showFree:true,tileSet:'classic',game:newGame('petite',seed,id,true)};}
 function copy(s){return structuredClone(s);}
 export function match(state,a,b){
   const g=state.game;
@@ -117,13 +120,13 @@ export function reshuffle(state,seed){
 export function restart(state){if(state.game.completed)return null;const next=copy(state);Object.assign(next.game,{tiles:copy(next.game.original),history:[],moves:0,hints:0,shuffles:0});return next;}
 export function chooseLayout(state,layout,seed,id,hunt){const next=copy(state);next.game=newGame(layout,seed,id,hunt);return next;}
 export function place(state){if(!state.owned.includes('amethyst-owl'))return null;const next=copy(state);next.display=next.display?'': 'amethyst-owl';return next;}
-export function migrate(raw){let s=copy(raw);if(s.schema===1){s.showFree=true;s.schema=2;}return s;}
+export function migrate(raw){let s=copy(raw);if(s.schema===1){s.showFree=true;s.schema=2;}if(s.schema===2){s.tileSet='classic';s.schema=3;}return s;}
 export function validateSave(raw){
   if(!raw||typeof raw!=='object')throw Error('Not a save file');
   const s=migrate(raw);
   const count=(x)=>Number.isSafeInteger(x)&&x>=0;
   if(s.schema!==SAVE_VERSION||!count(s.bookmarks)||!count(s.totalClears)||!Array.isArray(s.owned)||s.owned.some(x=>x!=='amethyst-owl')||new Set(s.owned).size!==s.owned.length||
-    ![null,'','amethyst-owl'].includes(s.display)||(s.display&&!s.owned.includes(s.display))||typeof s.motion!=='boolean'||typeof s.showFree!=='boolean')throw Error('Invalid save fields');
+    ![null,'','amethyst-owl'].includes(s.display)||(s.display&&!s.owned.includes(s.display))||typeof s.motion!=='boolean'||typeof s.showFree!=='boolean'||!hasTileSet(s,s.tileSet))throw Error('Invalid save fields');
   const g=s.game,L=LAYOUTS[g?.layout];
   if(!L||!Number.isInteger(g.seed)||g.seed<0||g.seed>0xffffffff||typeof g.id!=='string'||g.id.length>100||typeof g.hunt!=='boolean'||typeof g.completed!=='boolean'||!count(g.moves)||!count(g.hints)||!count(g.shuffles)||!Array.isArray(g.history)||g.history.length>1000)throw Error('Invalid puzzle');
   const positions=new Map(L.pos.map(t=>[t.id,t]));
@@ -143,5 +146,5 @@ export function validateSave(raw){
   const withinOriginal=(list)=>{const counts={};for(const t of list){counts[t.face]=(counts[t.face]||0)+1;if(counts[t.face]>originalFaces[t.face])throw Error('Invalid tile inventory');}return list;};
   withinOriginal(tiles);
   const history=g.history.map(h=>{if(!count(h?.moves))throw Error('Invalid history');return {tiles:withinOriginal(check(h.tiles)),moves:h.moves};});
-  return {schema:SAVE_VERSION,bookmarks:s.bookmarks,totalClears:s.totalClears,owned:[...s.owned],display:s.display,motion:s.motion,showFree:s.showFree,game:{id:g.id,layout:g.layout,seed:g.seed,hunt:g.hunt,original,tiles,history,moves:g.moves,hints:g.hints,shuffles:g.shuffles,completed:g.completed}};
+  return {schema:SAVE_VERSION,bookmarks:s.bookmarks,totalClears:s.totalClears,owned:[...s.owned],display:s.display,motion:s.motion,showFree:s.showFree,tileSet:s.tileSet,game:{id:g.id,layout:g.layout,seed:g.seed,hunt:g.hunt,original,tiles,history,moves:g.moves,hints:g.hints,shuffles:g.shuffles,completed:g.completed}};
 }

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import * as E from './engine.mjs';
+import {readFileSync} from 'node:fs';
+const old=JSON.parse(readFileSync(new URL('./migration-fixture-v2.json',import.meta.url),'utf8'));
+const migrated=E.validateSave(JSON.parse(JSON.stringify(old)));
+assert.equal(migrated.schema,3);assert.equal(migrated.tileSet,'classic');
+assert.deepEqual(migrated.game,old.game);assert.deepEqual(migrated.owned,old.owned);assert.equal(migrated.bookmarks,old.bookmarks);assert.equal(migrated.display,old.display);assert.equal(migrated.motion,old.motion);assert.equal(migrated.showFree,old.showFree);
+const violet=E.selectTileSet(migrated,'violet');assert(violet);assert.deepEqual(violet.game,migrated.game);assert.deepEqual(E.legalMatches(violet.game.tiles),E.legalMatches(migrated.game.tiles));assert.deepEqual(E.validateSave(violet),violet);
+assert.equal(E.selectTileSet(E.freshState(123,'new'),'violet'),null);
+assert.throws(()=>E.validateSave({...E.freshState(124,'new'),tileSet:'violet'}));
+console.log('PASS: real v0.1.0 engine save migrates with exact board, inventory, displayed collectible, Bookmarks and preferences; cosmetic switching preserves board/matches.');

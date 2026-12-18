@@ -18,7 +18,7 @@ const shuffle=E.reshuffle(first,233);assert(shuffle);assert.deepEqual(E.undo(shu
 for(const [x,y] of sol)s=E.match(s,x,y);
 assert(s.game.completed);assert.equal(s.bookmarks,5);assert.equal(s.totalClears,1);assert.deepEqual(s.owned,['amethyst-owl']);assert.equal(E.match(s,1,2),null);
 s=E.place(s);assert.equal(s.display,'amethyst-owl');assert.deepEqual(E.validateSave(JSON.parse(JSON.stringify(s))),s);
-let v1={...s,schema:1};delete v1.showFree;assert.equal(E.validateSave(v1).schema,2);
+let v1={...s,schema:1};delete v1.showFree;assert.equal(E.validateSave(v1).schema,3);
 assert.throws(()=>E.validateSave({...s,bookmarks:-9}));
 assert.throws(()=>E.validateSave({...s,owned:['bogus']}));
 const before={...s,game:{...s.game,completed:false}};assert.throws(()=>E.validateSave(before));
