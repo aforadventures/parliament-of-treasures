@@ -1,6 +1,16 @@
-# A Parliament of Treasures — The Antiquarian Update v0.5.1
+# A Parliament of Treasures — A House of Curiosities v0.6.0
 
-## New in v0.5.1
+## New in v0.6.0
+
+- Five Violet Parlour and three Library stations with visible unlock requirements. Side table free; mantel at 3 treasures; curio nook at 10 clears; display shelf with Violet Heirlooms; occasional table at 8 treasures. Existing Library rights remain grandfathered.
+- 13 permanently collectible furniture pieces using 9 illustrated designs. Furniture may be placed at any unlocked location, swapped between rooms, or stored; if the furniture leaves an empty location the treasure returns safely to the cabinet. One piece or treasure per location, never consumed.
+- Six additional original layouts; unlock at 1, 3, 5, 8, 12, and 20 total clears. Existing layouts, archive seeds, original boards and ranked schedules are unchanged.
+- Saturday Curiosity Market rotates every week using the device's local date: three featured finds, a rotating 20% discount, two furniture offers, and a persistent wish list; all items remain available and use only earned Bookmarks.
+- Almanac shows existing lifetime progress, nine milestones, and layout clears since this update. Bramble has more match dialogue and short streak reactions.
+- Schema 7 extends room placements, furniture, wishlist, layout stats. A schema-6 save fixture proves existing active boards and display placements survive migration.
+- Run `node tests.mjs`, `node upgrade-test.mjs`, `node league-test.mjs`, `node daily-room-test.mjs`, `node antiquarian-test.mjs`, and `node house-test.mjs`. Nine layouts × 250 seeds are verified. New art is cached offline.
+
+## Previous release: v0.5.1
 
 - Original illustrated Classic Ivory, Violet Porcelain and Gilded Library motifs; Owl Cabinet unlocked by the Owl Mantel Clock. All four sets share the same matching groups and saved boards.
 - Four new curios and a collection bonus. The Library side table opens with Collected Poems, the shelf after six completed puzzles (normal, daily or ranked), and the writing desk with Twilight Lamp. Existing unlocked Library slots are grandfathered permanently.

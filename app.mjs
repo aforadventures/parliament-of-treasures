@@ -2,11 +2,11 @@ import * as E from './engine.mjs';
 const $=id=>document.getElementById(id);
 let state,db=null,selected=null,hinted=[],busy=false,saveLocked=false,owlReaction='',reactionTimer=0,activeTab='play',reg=null,resizeFrame=0;
 const clone=x=>structuredClone(x);
-let runSince=null,lastRaceLead=null;
+let runSince=null,lastRaceLead=null,matchTime=0,matchStreak=0;
 const ranked=()=>activeTab==='league-match';
 const dailyMode=()=>activeTab==='daily-play';
 const currentGame=()=>ranked()?state?.league.battle?.game:dailyMode()?state?.daily.active?.game:state?.game;
-let selectedRoom='parlour',dailyPageDate=null,lastDaily=null;
+let selectedRoom='parlour',homeView='design',dailyPageDate=null,lastDaily=null;
 function localDate(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function dateBefore(date,n){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()-n);return localDate(d);}
 const friendlyDate=date=>new Date(date+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
@@ -194,17 +194,44 @@ function renderLeague(){
     card.append(img,h,diff,desc,btn);$('rivalCatalog').append(card);
   }
 }
+const furnitureArt=id=>'./assets/'+E.FURNITURE[id].art;
+const roomLabel=id=>E.SLOTS[id].room==='library'?'Library':'Violet Parlour';
+function setHomeView(view){homeView=view;document.querySelectorAll('.home-panel').forEach(p=>p.hidden=p.id!=='home-'+view);document.querySelectorAll('[data-home]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.home===view)));if(state)renderCollection();}
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>setHomeView(b.dataset.home));
 function renderCollection(){
   if(selectedRoom==='library'&&!E.libraryUnlocked(state))selectedRoom='parlour';
   const library=selectedRoom==='library',open=E.libraryUnlocked(state);
-  $('roomName').textContent=library?'The Library':'The Violet Parlour';$('roomHint').textContent=library?'Unlock display surfaces as you play. Tap an open location to decorate.':'Tap the table to arrange your treasured finds.';
+  $('roomName').textContent=homeView==='furniture'?'Furniture Catalogue':homeView==='treasures'?'The Treasure Cabinet':homeView==='market'?'Curiosity Market':library?'The Library':'The Violet Parlour';
+  const slots=Object.keys(E.SLOTS).filter(id=>E.SLOTS[id].room===selectedRoom),unlocked=slots.filter(id=>E.slotUnlocked(state,id)).length;
+  $('roomHint').textContent=homeView==='design'?unlocked+' of '+slots.length+' locations unlocked · Tap a location to decorate or move furniture.':homeView==='furniture'?'Your furnishings, ready for a new home.':homeView==='treasures'?'Collect, display and complete your sets.':'A little thrifting, with earned Bookmarks.';
   $('roomParlour').setAttribute('aria-pressed',String(!library));$('roomLibrary').setAttribute('aria-pressed',String(library));$('roomLibrary').disabled=!open;$('libraryLock').hidden=open;
-  $('roomScene').classList.toggle('library',library);$('roomBackdrop').src=library?'./assets/violet-library.webp':'./assets/violet-parlour.webp';$('roomBackdrop').alt=library?'The Library, with walnut shelves, a purple reading chair and three display surfaces':'The Violet Parlour, with a plum settee and antique glass';
+  $('roomScene').classList.toggle('library',library);$('roomScene').classList.add('furnished-room');$('roomBackdrop').src=library?'./assets/library-room.webp':'./assets/parlour-room.webp';$('roomBackdrop').alt=library?'Sunlit Victorian library with walnut bookshelves':'Violet wallpaper, purple settee, ornate window and oak floor';
   $('roomSlots').replaceChildren();$('roomSlotList').replaceChildren();
-  for(const [slot,info] of Object.entries(E.SLOTS)){
-    if(info.room!==selectedRoom)continue;const id=state.rooms[slot],openSlot=E.slotUnlocked(state,slot),requirement=E.slotRequirement(slot,state),btn=document.createElement('button');btn.className='room-slot'+(!id?' empty':'')+(!openSlot?' locked-slot':'');btn.disabled=!openSlot;btn.dataset.slot=slot;btn.setAttribute('aria-label',info.name+(!openSlot?': locked — '+requirement:id?': '+E.TREASURES[id].name:': choose treasure'));btn.onclick=()=>decorateSlot(slot);
-    if(id){const img=document.createElement('img');img.src=artFor(id);img.alt=E.TREASURES[id].name;btn.append(img);}else{const plus=document.createElement('span');plus.className='slot-plus';plus.textContent=openSlot?'+':'🔒';plus.setAttribute('aria-hidden','true');btn.append(plus);}
-    $('roomSlots').append(btn);const list=document.createElement('button');list.className='secondary';list.disabled=!openSlot;list.textContent=info.name+' · '+(!openSlot?requirement:id?E.TREASURES[id].name:'Empty');list.onclick=()=>decorateSlot(slot);$('roomSlotList').append(list);
+  for(const slot of slots){
+    const info=E.SLOTS[slot],id=state.rooms[slot],openSlot=E.slotUnlocked(state,slot),requirement=E.slotRequirement(slot,state),furniture=E.furnitureAt(state,slot);
+    const btn=document.createElement('button');btn.className='room-station'+(!openSlot?' station-locked':'')+(!furniture?' station-empty':'');btn.dataset.slot=slot;btn.disabled=!openSlot;
+    btn.setAttribute('aria-label',info.name+(!openSlot?': locked — '+requirement:furniture?': '+E.FURNITURE[furniture].name+(id?', displaying '+E.TREASURES[id].name:'')+': decorate':': choose furniture'));
+    btn.onclick=()=>decorateSlot(slot);
+    if(furniture){
+      const img=document.createElement('img');img.src=furnitureArt(furniture);img.alt='';img.className='station-furniture';btn.append(img);
+      if(id){const prop=document.createElement('img');prop.src=artFor(id);prop.alt='';prop.className='station-treasure';btn.append(prop);}
+      else {const plus=document.createElement('span');plus.className='station-plus';plus.textContent='+';btn.append(plus);}
+      const label=document.createElement('span');label.className='station-label';label.textContent=info.name;btn.append(label);
+    }else{
+      const mark=document.createElement('span');mark.className='station-marker';mark.textContent=openSlot?'+':'🔒';btn.append(mark);
+      const label=document.createElement('span');label.className='station-label';label.textContent=info.name;btn.append(label);
+    }
+    $('roomSlots').append(btn);
+    const list=document.createElement('button');list.className='station-list-card'+(!openSlot?' station-list-locked':'');list.disabled=!openSlot;list.onclick=()=>decorateSlot(slot);
+    const name=document.createElement('strong'),detail=document.createElement('span');name.textContent=(openSlot?'':'🔒 ')+info.name;
+    detail.textContent=!openSlot?requirement:furniture?E.FURNITURE[furniture].name+(id?' · '+E.TREASURES[id].name:' · Empty display'):'Empty furniture position';list.append(name,detail);$('roomSlotList').append(list);
+  }
+  $('furnitureCatalog').replaceChildren();
+  for(const [id,f] of Object.entries(E.FURNITURE)){
+    const owned=E.furnitureOwned(state,id),location=E.furnitureLocation(state,id),card=document.createElement('article');card.className='treasure-card furniture-card'+(!owned?' locked':'');
+    const img=document.createElement('img');img.src=furnitureArt(id);img.alt=f.name;
+    const title=document.createElement('h3');title.textContent=f.name;const desc=document.createElement('p');desc.textContent=owned?(location?'In '+roomLabel(location)+' · '+E.SLOTS[location].name:'Stored in catalogue'):E.furnitureRequirement(state,id);
+    const btn=document.createElement('button');btn.className='secondary';btn.disabled=!owned;btn.textContent=owned?'Move / store':'Locked';btn.onclick=()=>decorateFurniture(id);card.append(img,title,desc,btn);$('furnitureCatalog').append(card);
   }
   $('collectionSets').replaceChildren();
   for(const c of E.COLLECTIONS){const n=c.items.filter(x=>state.owned.includes(x)).length,card=document.createElement('article');card.className='collection-set';
@@ -215,17 +242,32 @@ function renderCollection(){
     card.append(title,p,tokens,meter,btn);$('collectionSets').append(card);
   }
   $('collectionCount').textContent=state.owned.length+' of '+Object.keys(E.TREASURES).length+' treasures discovered';
-  for(const id of ['treasureCatalog','marketCatalog'])$(id).replaceChildren();
+  $('treasureCatalog').replaceChildren();
   for(const [id,t] of Object.entries(E.TREASURES)){
-    const owns=state.owned.includes(id),market=!!t.price&&!owns,slot=Object.keys(state.rooms).find(s=>state.rooms[s]===id),card=document.createElement('article');card.className='treasure-card'+(!owns?' locked':'')+(slot?' displayed':'');
+    const owns=state.owned.includes(id),slot=Object.keys(state.rooms).find(s=>state.rooms[s]===id),card=document.createElement('article');card.className='treasure-card'+(!owns?' locked':'')+(slot?' displayed':'');
     const img=document.createElement('img');img.src=artFor(id);img.alt=t.name;const title=document.createElement('h3');title.textContent=t.name;
-    const source=document.createElement('p');source.className='treasure-source';source.textContent=owns?(slot?E.SLOTS[slot].name:'Collected'):market?t.price+' Bookmarks':t.source;
-    const desc=document.createElement('p');desc.textContent=t.description;const btn=document.createElement('button');btn.className=market?'primary':'secondary';
-    btn.textContent=owns?(slot?'Move / remove':'Display'):market?'Buy for '+t.price:'Not discovered';btn.disabled=market?state.bookmarks<t.price:!owns;
-    btn.onclick=()=>market?buyTreasure(id):decorateTreasure(id);
-    card.append(img,title,source,desc,btn);$(market?'marketCatalog':'treasureCatalog').append(card);
+    const source=document.createElement('p');source.className='treasure-source';source.textContent=owns?(slot?E.SLOTS[slot].name:'Collected'):t.price?'Curiosity Market':t.source;
+    const desc=document.createElement('p');desc.textContent=t.description;const btn=document.createElement('button');btn.className='secondary';
+    btn.textContent=owns?(slot?'Move / remove':'Display'):t.price?'At market':'Not discovered';btn.disabled=!owns;btn.onclick=()=>decorateTreasure(id);
+    card.append(img,title,source,desc,btn);$('treasureCatalog').append(card);
   }
-  if(!$('marketCatalog').children.length){const p=document.createElement('p');p.className='muted';p.textContent='All current market treasures collected.';$('marketCatalog').append(p);}
+  renderMarket();
+}
+function renderMarket(){
+  const date=localDate(),week=E.marketSpec(date),root=$('marketCatalog');root.replaceChildren();
+  for(const id of week.order){
+    const t=E.TREASURES[id]||E.FURNITURE[id],isFurniture=Object.hasOwn(E.FURNITURE,id),owned=isFurniture?E.furnitureOwned(state,id):state.owned.includes(id);
+    if(owned)continue;
+    const price=E.marketPrice(id,date),card=document.createElement('article');card.className='treasure-card market-card'+(id===week.bargain?' bargain-card':'');
+    const img=document.createElement('img');img.src=isFurniture?furnitureArt(id):artFor(id);img.alt=t.name;
+    const title=document.createElement('h3');title.textContent=t.name;
+    const tag=document.createElement('p');tag.className='treasure-source';tag.textContent=id===week.bargain?'Saturday bargain · 20% off':week.featured.includes(id)?'Featured find':isFurniture?'Furniture':'Treasure';
+    const p=document.createElement('p');p.textContent=id===week.bargain?price+' Bookmarks (usually '+t.price+')':price+' Bookmarks';
+    const buy=document.createElement('button');buy.className='primary';buy.disabled=state.bookmarks<price;buy.textContent='Buy for '+price;buy.onclick=async()=>{if(localDate()!==date){renderMarket();return;}if(await commit(isFurniture?E.purchaseFurniture(state,id,date):E.purchase(state,id,date),'A splendid market find!'))animateOwl('roomOwl','flourish');};
+    const wish=document.createElement('button');wish.className='secondary wish-button';wish.textContent=state.wishlist.includes(id)?'♥ Wishlisted':'♡ Wish list';wish.setAttribute('aria-pressed',String(state.wishlist.includes(id)));wish.onclick=()=>commit(E.toggleWishlist(state,id),'Wish list updated.');
+    card.append(img,title,tag,p,buy,wish);root.append(card);
+  }
+  if(!root.children.length){const p=document.createElement('p');p.className='muted';p.textContent='All current market finds collected.';root.append(p);}
 }
 function decorOption(label,description,art,click){
   const b=document.createElement('button');b.className='decorate-option';if(art){const img=document.createElement('img');img.src=art;img.alt='';b.append(img);}const span=document.createElement('span');span.textContent=label;if(description){const sub=document.createElement('small');sub.textContent=description;span.append(sub);}b.append(span);b.onclick=click;$('decorateOptions').append(b);
@@ -233,23 +275,73 @@ function decorOption(label,description,art,click){
 function beginDecor(title){$('decorateTitle').textContent=title;$('decorateOptions').replaceChildren();}
 async function applyDecor(next){if(!next||busy)return;$('decorateDialog').close();if(await commit(next,'Your room has been updated.'))animateOwl('roomOwl','flourish');}
 function decorateSlot(slot){
-  if(!E.slotUnlocked(state,slot))return;beginDecor(E.SLOTS[slot].name);const current=state.rooms[slot];
-  if(current)decorOption('Remove '+E.TREASURES[current].name,'Return to treasure cabinet',artFor(current),()=>applyDecor(E.removeFromSlot(state,slot)));
-  for(const id of state.owned){if(current===id)continue;const from=Object.keys(state.rooms).find(s=>state.rooms[s]===id);
-    decorOption(E.TREASURES[id].name,from?'Move from '+E.SLOTS[from].name:'Display here',artFor(id),()=>applyDecor(E.place(state,id,slot)));
+  if(!E.slotUnlocked(state,slot))return;beginDecor(E.SLOTS[slot].name);
+  const current=state.rooms[slot],f=E.furnitureAt(state,slot);
+  decorOption(f?'Change furniture':'Place furniture',f?E.FURNITURE[f].name:'Choose from your catalogue',f?furnitureArt(f):null,()=>decorateFurnitureSlot(slot));
+  if(f){
+    decorOption('Store furniture',current?'Treasure returns safely to your cabinet':'Return this piece to your catalogue',null,()=>applyDecor(E.storeFurniture(state,slot)));
+    if(current)decorOption('Remove '+E.TREASURES[current].name,'Return to treasure cabinet',artFor(current),()=>applyDecor(E.removeFromSlot(state,slot)));
+    for(const id of state.owned){if(current===id)continue;const from=Object.keys(state.rooms).find(s=>state.rooms[s]===id);
+      decorOption(E.TREASURES[id].name,from?'Move from '+E.SLOTS[from].name:'Display here',artFor(id),()=>applyDecor(E.place(state,id,slot)));
+    }
+    if(!state.owned.length){const p=document.createElement('p');p.textContent='Complete a Treasure Hunt to find something to display.';$('decorateOptions').append(p);}
   }
-  if(!state.owned.length){const p=document.createElement('p');p.textContent='Complete a Treasure Hunt to find something to display.';$('decorateOptions').append(p);}
+  if(!$('decorateDialog').open)$('decorateDialog').showModal();
+}
+function decorateTreasure(id){
+  beginDecor(E.TREASURES[id].name);
+  let count=0;
+  for(const [slot,info] of Object.entries(E.SLOTS)){if(!E.furnitureAt(state,slot))continue;count++;const current=state.rooms[slot];
+    decorOption(current===id?'Remove from '+info.name:info.name,current&&current!==id?'Replace '+E.TREASURES[current].name:current===id?'Return to cabinet':roomLabel(slot)+' · Empty',null,()=>applyDecor(E.place(state,id,slot)));
+  }
+  if(!count){const p=document.createElement('p');p.textContent='Place furniture in an unlocked location first.';$('decorateOptions').append(p);}
   $('decorateDialog').showModal();
 }
-function decorateTreasure(id){beginDecor(E.TREASURES[id].name);
-  for(const [slot,info] of Object.entries(E.SLOTS)){if(!E.slotUnlocked(state,slot))continue;const current=state.rooms[slot];
-    decorOption(current===id?'Remove from '+info.name:info.name,current&&current!==id?'Replace '+E.TREASURES[current].name:current===id?'Return to cabinet':'Empty',null,()=>applyDecor(E.place(state,id,slot)));
-  }$('decorateDialog').showModal();
+function decorateFurnitureSlot(slot){
+  beginDecor('Furniture · '+E.SLOTS[slot].name);
+  const current=E.furnitureAt(state,slot);
+  for(const [id,f] of Object.entries(E.FURNITURE)){if(id===current||!E.furnitureOwned(state,id))continue;const from=E.furnitureLocation(state,id);
+    decorOption(f.name,from?(current?'Swap with ':'Move from ')+E.SLOTS[from].name:'From your catalogue',furnitureArt(id),()=>applyDecor(E.moveFurniture(state,id,slot)));}
+  if(!$('decorateOptions').children.length){const p=document.createElement('p');p.textContent='Earn more furniture by playing, or find new pieces at the market.';$('decorateOptions').append(p);}
+  if(!$('decorateDialog').open)$('decorateDialog').showModal();
+}
+function decorateFurniture(id){
+  if(!E.furnitureOwned(state,id))return;beginDecor(E.FURNITURE[id].name);
+  const from=E.furnitureLocation(state,id);
+  if(from)decorOption('Store this piece',state.rooms[from]?'Its treasure returns safely to the cabinet':'Keep it in your catalogue',furnitureArt(id),()=>applyDecor(E.storeFurniture(state,from)));
+  for(const [slot,info] of Object.entries(E.SLOTS)){if(!E.slotUnlocked(state,slot)||from===slot)continue;const current=E.furnitureAt(state,slot);
+    decorOption(info.name,roomLabel(slot)+(current?(from?' · Swap with ':' · Replace ')+E.FURNITURE[current].name:' · Empty position'),null,()=>applyDecor(E.moveFurniture(state,id,slot)));}
+  $('decorateDialog').showModal();
 }
 $('closeDecorate').onclick=()=>$('decorateDialog').close();
 $('roomParlour').onclick=()=>{selectedRoom='parlour';renderCollection();};
 $('roomLibrary').onclick=()=>{if(E.libraryUnlocked(state)){selectedRoom='library';renderCollection();}};
 async function buyTreasure(id){const next=E.purchase(state,id);if(next)await commit(next,'A lovely addition to your collection.');}
+function layoutMiniature(l){
+  const preview=document.createElement('span');preview.className='layout-miniature';preview.setAttribute('aria-hidden','true');
+  const w=Math.max(...l.pos.map(t=>t.x+1)),h=Math.max(...l.pos.map(t=>t.y+1)),z=Math.max(...l.pos.map(t=>t.z)),u=Math.min(94/(w+z*.15),80/(h*1.18+z*.23));
+  for(const t of l.pos){const cell=document.createElement('i');cell.style.cssText='left:'+(50-(w+z*.15)*u/2+(t.x+z*.15-t.z*.15)*u)+'%;top:'+(50-(h*1.18+z*.23)*u/2+(t.y*1.18+z*.23-t.z*.23)*u)+'%;width:'+u+'%;height:'+(u*1.18)+'%;z-index:'+(1+t.z*1000+t.y*20+t.x);preview.append(cell);}
+  return preview;
+}
+function renderLayoutOptions(target,selection=false){
+  const root=$(target);root.replaceChildren();
+  for(const [id,l] of Object.entries(E.LAYOUTS)){const unlocked=E.layoutUnlocked(state,id),card=document.createElement(selection?'label':'article');card.className='layout-card'+(!unlocked?' layout-locked':'');
+    const title=document.createElement('strong');title.textContent=l.name;
+    const detail=document.createElement('span');detail.textContent=l.pos.length+' tiles · '+E.rewardFor(id)+' Bookmarks';
+    const progress=document.createElement('small');progress.textContent=unlocked?(selection?'Ready to play':(state.layoutClears[id]||0)+' cleared since update'):'🔒 Clear '+l.clears+' puzzles ('+state.totalClears+'/'+l.clears+')';
+    if(selection){const input=document.createElement('input');input.type='radio';input.name='layout';input.value=id;input.disabled=!unlocked;input.checked=id===state.game.layout||(!E.layoutUnlocked(state,state.game.layout)&&id==='petite');card.append(input);}
+    card.append(layoutMiniature(l),title,detail,progress);root.append(card);
+  }
+}
+function renderAlmanac(){
+  const root=$('almanacStats');root.replaceChildren();
+  const stats=[['Puzzles cleared',state.totalClears],['Treasures found',state.owned.length+' / '+Object.keys(E.TREASURES).length],['Furniture owned',Object.keys(E.FURNITURE).filter(id=>E.furnitureOwned(state,id)).length+' / '+Object.keys(E.FURNITURE).length],['Daily clears',Object.keys(state.daily.completed).length],['Ranked victories',state.league.wins],['Highest rank',E.rankAt(state.league.best).name],['Collections completed',E.COLLECTIONS.filter(c=>c.items.every(t=>state.owned.includes(t))).length+' / '+E.COLLECTIONS.length],['Tile set in use',E.TILE_SETS[state.tileSet].name]];
+  for(const [label,value] of stats){const card=document.createElement('article'),v=document.createElement('strong'),l=document.createElement('span');v.textContent=value;l.textContent=label;card.append(v,l);root.append(card);}
+  const achievements=[['First Glimmer','Discover your first treasure',state.owned.length,1],['Duchess of Bargains','Purchase three market treasures or furnishings',state.owned.filter(id=>E.TREASURES[id].price).length+state.furniturePurchases.length,3],['The Grand Hostess','Unlock all five Parlour locations',Object.keys(E.SLOTS).filter(k=>E.SLOTS[k].room==='parlour'&&E.slotUnlocked(state,k)).length,5],['Relentless Bibliophile','Complete the Booklover’s Cabinet',E.COLLECTIONS[1].items.filter(x=>state.owned.includes(x)).length,5],['Terror of the Owl League','Win 10 ranked matches',state.league.wins,10],['The Grand Parliament','Reach Grand Parliament rank',state.league.best,320],['The Daily Devotee','Complete 14 daily puzzles',Object.keys(state.daily.completed).length,14],['Keeper of Curiosities','Collect all 12 treasures',state.owned.length,12],['Crowned in Amethyst','Unlock every puzzle arrangement',Object.keys(E.LAYOUTS).filter(k=>E.layoutUnlocked(state,k)).length,Object.keys(E.LAYOUTS).length]];
+  $('almanacAchievements').replaceChildren();
+  for(const [name,description,n,max] of achievements){const card=document.createElement('article');card.className='achievement'+(n>=max?' earned':'');const seal=document.createElement('span');seal.className='achievement-seal';seal.textContent=n>=max?'✦':'◇';const h=document.createElement('h3');h.textContent=name;const p=document.createElement('p');p.textContent=description;const bar=document.createElement('div'),fill=document.createElement('span');bar.className='meter';fill.style.width=Math.min(100,n/max*100)+'%';bar.append(fill);const progress=document.createElement('small');progress.textContent=n>=max?'Achieved':Math.min(n,max)+' / '+max;card.append(seal,h,p,bar,progress);$('almanacAchievements').append(card);}
+  renderLayoutOptions('almanacLayouts');
+}
 function render(){
   if(!state)return;const g=currentGame()||state.game,isRanked=ranked(),isDaily=dailyMode(),b=state.league.battle;document.body.classList.toggle('no-motion',!state.motion);document.body.classList.toggle('race-mode',isRanked);
   $('balance').textContent=state.bookmarks;$('modeTitle').textContent=isRanked?'OWL LEAGUE':isDaily?'DAILY PUZZLE':g.hunt?'TREASURE HUNT':'CLASSIC MAHJONG';$('layoutTitle').textContent=isRanked?'Against '+rivalFor(b.rivalId).name:isDaily?friendlyDate(state.daily.active.date)+' · '+E.LAYOUTS[g.layout].name:E.LAYOUTS[g.layout].name;
@@ -260,7 +352,7 @@ function render(){
   $('discoveryLabel').textContent=isRanked?'THE RIVALRY':isDaily?'TODAY’S REWARD':'THE DISCOVERY';$('discoveryText').textContent=isRanked?'The first to clear the board wins. Finish even if your rival wins to earn Bookmarks.':isDaily?'Clear the puzzle for 15 Bookmarks. Take as long as you like.':g.completed?(g.treasure?'A lovely find! Visit the Parlour.':'A cleared board, beautifully done.'):(g.treasure?'Uncover '+E.TREASURES[g.treasure].name+'.':g.hunt?'Your collection is growing. Earn Bookmarks for future finds.':'Enjoy a classic, uninterrupted puzzle.');
   $('owlText').textContent=g.completed?'A splendid victory!':pairs===0?'Hmm… even a clever owl needs a shuffle.':owlReaction||(isRanked?'Let us show them how it is done.':'I have a good feeling about this puzzle.');
   // Render only the visible catalogs so each tap remains fast.
-  if(activeTab==='house')renderCollection();if(activeTab==='league')renderLeague();if(activeTab==='daily')renderDaily();if(!state.motion)for(const id of ['companionOwl','leagueOwl','dailyOwl','roomOwl'])stopOwl(id);
+  if(activeTab==='house')renderCollection();if(activeTab==='league')renderLeague();if(activeTab==='daily')renderDaily();if(activeTab==='almanac')renderAlmanac();if(!state.motion)for(const id of ['companionOwl','leagueOwl','dailyOwl','roomOwl'])stopOwl(id);
   const violetAvailable=E.hasTileSet(state,'violet');
   $('selectClassic').disabled=state.tileSet==='classic';$('selectClassic').textContent=state.tileSet==='classic'?'In use':'Use Classic Ivory';
   $('selectViolet').disabled=!violetAvailable||state.tileSet==='violet';$('selectViolet').textContent=!violetAvailable?'Locked':state.tileSet==='violet'?'In use':'Use Violet Porcelain';
@@ -277,15 +369,15 @@ async function touch(id){
     if(leagueMode&&!next.league.battle){runSince=null;switchView('league',false);const ok=await commit(next,'Match complete!');if(!ok){switchView('league-match');}else animateOwl('leagueOwl',next.league.last.result==='win'?'win':'loss');return;}
     if(daily&&!next.daily.active){lastDaily=state.daily.active.date;dailyPageDate=null;switchView('daily',false);const ok=await commit(next,'Daily puzzle complete!');if(ok)animateOwl('dailyOwl','win');else switchView('daily-play');return;}
     const ng=leagueMode?next.league.battle.game:daily?next.daily.active.game:next.game;
-    const lines=leagueMode?['Splendid. Keep your talons sharp!','An excellent match.','That rival had better watch out.','Onward, champion.']:['Nicely spotted!','An excellent match.','Oh, clever!','Onward, my friend.'];
-    owlReaction=lines[ng.moves%lines.length];if(leagueMode)runSince=null;
+    const lines=leagueMode?['Splendid. Keep your talons sharp!','An excellent match.','That rival had better watch out.','Onward, champion.','I do hope they are taking notes.','Hah! A pair for the Parliament.','Our rivals look a little ruffled.','We are not here to come second.']:['Nicely spotted!','An excellent match.','Oh, clever!','Onward, my friend.','Quite the eye for a fine pair!','A splendid bit of sleuthing.','A treasure hunt fit for royalty!','One step closer to our next discovery.','What a satisfying pair.','You have a collector’s eye.','If I wore a hat, I would tip it.','Marvelous work, my dear.'];
+    const tick=performance.now();matchStreak=tick-matchTime<3500?matchStreak+1:1;matchTime=tick;owlReaction=matchStreak>=3&&matchStreak%3===0?'Three quick pairs! My feathers are positively fluttering.':lines[ng.moves%lines.length];if(leagueMode)runSince=null;
     const ok=await commit(next,ng.completed?'Puzzle complete!':E.legalMatches(ng.tiles).length?'':'No available pairs. Undo a move, shuffle or restart.');
     if(leagueMode&&!document.hidden)runSince=performance.now();
-    if(ok)react(ng.completed?'win':!E.legalMatches(ng.tiles).length?'stuck':ng.moves%4===0?'flourish':'match');
+    if(ok)react(ng.completed?'win':!E.legalMatches(ng.tiles).length?'stuck':(ng.moves%4===0||matchStreak>=3&&matchStreak%3===0)?'flourish':'match');
   }else {selected=id;status('Choose a matching free tile.');renderBoard();}
 }
 function switchView(tab,renderNow=true){
-  lastRaceLead=null;const prior=visibleOwl();if(prior)stopOwl(prior);activeTab=tab;document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==(['league-match','daily-play'].includes(tab)?'play':tab));
+  lastRaceLead=null;matchTime=0;matchStreak=0;const prior=visibleOwl();if(prior)stopOwl(prior);activeTab=tab;document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==(['league-match','daily-play'].includes(tab)?'play':tab));
   document.querySelectorAll('.tab').forEach(b=>{const selected=b.dataset.tab===(tab==='league-match'?'league':tab==='daily-play'?'daily':tab);b.classList.toggle('active',selected);b.setAttribute('aria-current',selected?'page':'false')});
   selected=null;hinted=[];owlReaction='';if(ranked()&&!document.hidden)runSince=performance.now();if(renderNow)render();
 }
@@ -314,9 +406,9 @@ document.addEventListener('visibilitychange',async()=>{
   if(document.hidden){if(runSince!==null&&!busy){const next=checkpoint();runSince=null;await commit(next,'');}}
   else if(runSince===null&&!busy)runSince=performance.now();
 });
-$('newGame').onclick=()=>{if(!state||busy)return;$('huntTarget').textContent=E.nextTreasure(state)?'Next hunt: '+E.TREASURES[E.nextTreasure(state)].name:'Treasure Hunts now earn Bookmarks.';$('newDialog').showModal();};
+$('newGame').onclick=()=>{if(!state||busy)return;$('huntTarget').textContent=E.nextTreasure(state)?'Next hunt: '+E.TREASURES[E.nextTreasure(state)].name:'Treasure Hunts now earn Bookmarks.';renderLayoutOptions('layoutOptions',true);$('newDialog').showModal();};
 $('playAgain').onclick=async()=>{if(busy)return;selected=null;hinted=[];owlReaction='';await commit(E.chooseLayout(state,state.game.layout,rand(),gameId(),state.game.hunt),'');};
-$('visitParlour').onclick=()=>switchTab('house');
+$('visitParlour').onclick=()=>{homeView='design';setHomeView('design');switchTab('house');};
 $('newDialog').addEventListener('close',async()=>{if($('newDialog').returnValue!=='start'||!state||busy)return;const data=new FormData($('newDialog').querySelector('form'));selected=null;hinted=[];owlReaction='';try{await commit(E.chooseLayout(state,data.get('layout'),rand(),gameId(),data.get('hunt')==='yes'),'');}catch(e){status('Could not generate a puzzle. Try another layout.')}}); 
 $('hint').onclick=async()=>{if(busy)return;const g=currentGame(),pairs=E.legalMatches(g.tiles);if(!pairs.length)return;
   const mode=ranked(),daily=dailyMode(),next=mode?E.battleHint(state,elapsed()):daily?E.updateDaily(state,'hint'):clone(state);if(!mode&&!daily)next.game.hints++;else if(mode)runSince=null;
@@ -370,7 +462,7 @@ $('resetGame').onclick=async()=>{
   if(busy||saveLocked||!$('caretakerDialog').open||!caretakerExported||!$('backupConfirmed').checked||$('resetPhrase').value!=='RESET PARLIAMENT')return;
   if(!confirm('Permanently replace all current progress on this device with a fresh game? Only the external backup can restore it.'))return;
   const next=E.freshState(rand(),gameId());
-  if(await commit(next,'A fresh start.')){lastDaily=null;dailyPageDate=null;selectedRoom='parlour';$('caretakerDialog').close();switchView('play');}
+  if(await commit(next,'A fresh start.')){lastDaily=null;dailyPageDate=null;selectedRoom='parlour';setHomeView('design');$('caretakerDialog').close();switchView('play');}
 };
 $('importSave').onclick=()=>{if($('caretakerDialog').open)$('fileInput').click();};
 $('fileInput').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy||!$('caretakerDialog').open)return;try{if(file.size>10_000_000)throw Error('File too large');const next=E.validateSave(JSON.parse(await file.text()));if(confirm('Restore this backup? It replaces your current progress.')){selected=null;hinted=[];if(await commit(next,'Backup restored successfully.',true)){resetForm();$('caretakerBackup').disabled=false;$('caretakerMessage').textContent='Backup restored successfully. Export a new backup before resetting.';}}}catch(err){$('caretakerMessage').textContent='Backup could not be opened: '+err.message+'. Your current progress was not changed.';}};
@@ -386,7 +478,7 @@ function showUpdate(){
 async function verifyOffline(){
   try{
     const core=await caches.open('parliament-v'+E.VERSION);
-    const files=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/bramble-v2.webp','./assets/bramble-animation.webp','./assets/violet-parlour.webp','./assets/violet-library.webp',...Object.values(E.TREASURES).map(t=>'./assets/'+t.art),...E.RIVALS.map(r=>'./assets/'+r.art),...Object.keys(E.TILE_SETS).flatMap(set=>['d','b','c'].map(suit=>'./assets/motif-'+set+'-'+suit+'.webp'))];
+    const files=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/bramble-v2.webp','./assets/bramble-animation.webp','./assets/violet-parlour.webp','./assets/violet-library.webp','./assets/parlour-room.webp','./assets/library-room.webp',...Object.values(E.FURNITURE).map(f=>'./assets/'+f.art),...Object.values(E.TREASURES).map(t=>'./assets/'+t.art),...E.RIVALS.map(r=>'./assets/'+r.art),...Object.keys(E.TILE_SETS).flatMap(set=>['d','b','c'].map(suit=>'./assets/motif-'+set+'-'+suit+'.webp'))];
     const ready=navigator.serviceWorker.controller&&(await Promise.all(files.map(f=>core.match(new URL(f,location.href).href)))).every(Boolean);
     $('offlineStatus').textContent=ready?'Offline cache ready for this version. Test by launching in airplane mode.':'Installation in progress; keep the app open while content downloads.';
   }catch{$('offlineStatus').textContent='Offline readiness could not be verified.';}

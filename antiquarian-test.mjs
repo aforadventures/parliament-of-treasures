@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as E from './engine.mjs';
 import fs from 'node:fs';
 const legacy=JSON.parse(fs.readFileSync('migration-fixture-v5.json','utf8')),m=E.validateSave(legacy);
-assert.equal(m.schema,6);for(const k of Object.keys(legacy))if(k!=='schema')assert.deepEqual(m[k],legacy[k],k);
+assert.equal(m.schema,7);for(const k of Object.keys(legacy))if(k!=='schema'&&k!=='rooms')assert.deepEqual(m[k],legacy[k],k);for(const k of Object.keys(legacy.rooms))assert.equal(m.rooms[k],legacy.rooms[k]);
 assert.deepEqual(m.legacySlots,['library-shelf','library-desk']);
 assert(E.slotUnlocked(m,'library-shelf'));assert(E.slotUnlocked(m,'library-desk'));
 assert.deepEqual(E.validateSave(m),m);

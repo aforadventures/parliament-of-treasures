@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import * as E from './engine.mjs';
 let verified=0;
 for(const layout of Object.keys(E.LAYOUTS)){
+  for(const tile of E.LAYOUTS[layout].pos.filter(t=>t.z>0))assert(E.LAYOUTS[layout].pos.some(p=>p.z===tile.z-1&&Math.abs(p.x-tile.x)<1&&Math.abs(p.y-tile.y)<1),layout+' has unsupported tiles');
   for(let seed=0;seed<250;seed++){
-    const a=E.generate(layout,seed);assert.equal(a.tiles.length,layout==='grand'?144:layout==='library'?72:48);assert(E.verifySolution(a.tiles,a.solution));
+    const a=E.generate(layout,seed);assert.equal(a.tiles.length,E.LAYOUTS[layout].pos.length);assert(E.verifySolution(a.tiles,a.solution));
     assert.deepEqual(a,E.generate(layout,seed));verified++;
   }
 }
@@ -18,7 +19,7 @@ const shuffle=E.reshuffle(first,233);assert(shuffle);assert.deepEqual(E.undo(shu
 for(const [x,y] of sol)s=E.match(s,x,y);
 assert(s.game.completed);assert.equal(s.bookmarks,5);assert.equal(s.totalClears,1);assert.deepEqual(s.owned,['amethyst-owl']);assert.equal(E.match(s,1,2),null);
 s=E.place(s);assert.equal(s.display,'amethyst-owl');assert.deepEqual(E.validateSave(JSON.parse(JSON.stringify(s))),s);
-let v1={...s,schema:1};delete v1.showFree;assert.equal(E.validateSave(v1).schema,6);
+let v1={...s,schema:1};delete v1.showFree;assert.equal(E.validateSave(v1).schema,7);
 assert.throws(()=>E.validateSave({...s,bookmarks:-9}));
 assert.throws(()=>E.validateSave({...s,owned:['bogus']}));
 const before={...s,game:{...s.game,completed:false}};assert.throws(()=>E.validateSave(before));

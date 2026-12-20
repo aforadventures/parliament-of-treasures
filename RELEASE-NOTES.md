@@ -1,3 +1,14 @@
+# A Parliament of Treasures — v0.6.0
+
+## A House of Curiosities
+
+- A redesigned Violet Parlour and Library with separately rendered collectible furniture and treasures.
+- Five visible Parlour locations and 3 Library locations; 13 pieces of furniture, including two market purchases; moving, swapping and storing furniture never removes ownership.
+- The Watchful Owl (64 tiles), Pyramid (66), Hourglass (74), Butterfly (80), Diamond (108), Amethyst Crown (120), with progressive unlocks.
+- Saturday Curiosity Market offers all items every week, with featured rotation, a rotating 20% discount and a saved wish list.
+- The Almanac records lifetime stats, nine achievements and new layout clears. Expanded Bramble dialogue and responsive streak gestures.
+- Schema 7 migration preserves all previous progress, original normal/daily/ranked boards, legacy slot access and item placements. All artwork is local; zero runtime cost.
+
 # A Parliament of Treasures — v0.5.1
 
 ## The Antiquarian Update
