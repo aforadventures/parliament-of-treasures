@@ -1,6 +1,8 @@
-# A Parliament of Treasures — v0.6.0
+# A Parliament of Treasures — v0.6.1
 
 ## A House of Curiosities
+
+- v0.6.1: landscape room sizing and more compact layout previews.
 
 - A redesigned Violet Parlour and Library with separately rendered collectible furniture and treasures.
 - Five visible Parlour locations and 3 Library locations; 13 pieces of furniture, including two market purchases; moving, swapping and storing furniture never removes ownership.

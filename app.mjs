@@ -328,7 +328,7 @@ function renderLayoutOptions(target,selection=false){
   for(const [id,l] of Object.entries(E.LAYOUTS)){const unlocked=E.layoutUnlocked(state,id),card=document.createElement(selection?'label':'article');card.className='layout-card'+(!unlocked?' layout-locked':'');
     const title=document.createElement('strong');title.textContent=l.name;
     const detail=document.createElement('span');detail.textContent=l.pos.length+' tiles · '+E.rewardFor(id)+' Bookmarks';
-    const progress=document.createElement('small');progress.textContent=unlocked?(selection?'Ready to play':(state.layoutClears[id]||0)+' cleared since update'):'🔒 Clear '+l.clears+' puzzles ('+state.totalClears+'/'+l.clears+')';
+    const progress=document.createElement('small');progress.textContent=unlocked?(selection?'Ready to play':(state.layoutClears[id]||0)+' cleared since update'):'🔒 Clear '+l.clears+(l.clears===1?' puzzle (':' puzzles (')+state.totalClears+'/'+l.clears+')';
     if(selection){const input=document.createElement('input');input.type='radio';input.name='layout';input.value=id;input.disabled=!unlocked;input.checked=id===state.game.layout||(!E.layoutUnlocked(state,state.game.layout)&&id==='petite');card.append(input);}
     card.append(layoutMiniature(l),title,detail,progress);root.append(card);
   }

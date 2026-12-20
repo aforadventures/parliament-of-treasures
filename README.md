@@ -1,6 +1,6 @@
-# A Parliament of Treasures — A House of Curiosities v0.6.0
+# A Parliament of Treasures — A House of Curiosities v0.6.1
 
-## New in v0.6.0
+## New in v0.6.1
 
 - Five Violet Parlour and three Library stations with visible unlock requirements. Side table free; mantel at 3 treasures; curio nook at 10 clears; display shelf with Violet Heirlooms; occasional table at 8 treasures. Existing Library rights remain grandfathered.
 - 13 permanently collectible furniture pieces using 9 illustrated designs. Furniture may be placed at any unlocked location, swapped between rooms, or stored; if the furniture leaves an empty location the treasure returns safely to the cabinet. One piece or treasure per location, never consumed.
