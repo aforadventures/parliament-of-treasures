@@ -2,7 +2,7 @@ import * as E from './engine.mjs';
 const $=id=>document.getElementById(id);
 let state,db=null,selected=null,hinted=[],busy=false,saveLocked=false,owlReaction='',reactionTimer=0,activeTab='play',reg=null,resizeFrame=0;
 const clone=x=>structuredClone(x);
-let runSince=null;
+let runSince=null,lastRaceLead=null;
 const ranked=()=>activeTab==='league-match';
 const dailyMode=()=>activeTab==='daily-play';
 const currentGame=()=>ranked()?state?.league.battle?.game:dailyMode()?state?.daily.active?.game:state?.game;
@@ -23,6 +23,13 @@ function updateRace(){
   $('yourMeter').style.width=(yours/24*100)+'%';$('rivalMeter').style.width=(pairs/24*100)+'%';
   $('yourProgress').textContent=yours+' / 24 pairs'+(b.game.hints?' · +'+(b.game.hints*10)+'s':'');
   $('rivalProgress').textContent=pairs===24?'Finished':pairs+' / 24 pairs';
+  const lead=yours-pairs,phase=pairs===24?'finished':lead>=2?'ahead':lead<=-2?'behind':'neck';
+  if(phase!==lastRaceLead&&(!busy||lastRaceLead===null)){
+    lastRaceLead=phase;
+    owlReaction=phase==='ahead'?'We have the lead. Magnificent!':phase==='behind'?'Hmph! Come along, we can catch up.':phase==='finished'?'Finish with style. We shall return stronger.':'Neck and neck! Every pair counts.';
+    $('owlText').textContent=owlReaction;
+    react(phase==='ahead'?'flourish':phase==='behind'?'look':phase==='finished'?'stuck':'blink');
+  }
 }
 
 const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -33,7 +40,7 @@ function dbRead(){return new Promise((res,rej)=>{const r=db.transaction('saves',
 function dbWrite(value){return new Promise((res,rej)=>{const t=db.transaction('saves','readwrite');t.objectStore('saves').put(value,'current');t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||Error('Save aborted'));});}
 function updateStorageStatus(){Promise.resolve(navigator.storage?.persisted?.()).then(p=>{$('storageStatus').textContent=p?'Persistent storage granted. Keep an external backup as well.':'Local storage only; persistent storage not confirmed. Keep an external backup.';}).catch(()=>{$('storageStatus').textContent='Storage persistence status unavailable.';});}
 async function commit(next,message='',restore=false){
-  if(!next||busy)return false;
+  if(!next||busy||applyingUpdate)return false;
   if(saveLocked&&!restore){status('Your existing save needs recovery. Restore a valid backup before making changes.');return false;}busy=true;const prev=state;
   try{
     if(!db)throw Error('Storage unavailable');
@@ -42,50 +49,31 @@ async function commit(next,message='',restore=false){
   }catch(e){state=prev;status('Could not save. Your last saved state is unchanged. Export a backup and check device storage.');$('saveStatus').textContent='Save failed';render();return false;}
   finally{busy=false;}
 }
-function renderFace(face,tileSet=state?.tileSet||'classic'){
-  if(tileSet==='violet')return renderViolet(face);
-  if(tileSet==='bibliophile')return renderBook(face);
-
-  const d=document.createElement('div');d.className='face';const f=E.FACES[face];
-  if(f.suit==='d'||f.suit==='b'){
-    const inner=document.createElement('div'),n=f.n,cols=n===1?1:n<=6?2:3,rows=Math.ceil(n/cols);
-    inner.className=f.suit==='d'?'dotface':'bamboo';if(n===1)inner.classList.add('one');
-    inner.style.setProperty('--cols',cols);inner.style.setProperty('--rows',rows);
-    for(let i=0;i<n;i++){const p=document.createElement('span');p.className=f.suit==='d'?'pip':'stick';if(f.suit==='d')p.style.setProperty('--pip',['#2d5271','#ae4657','#37724e'][n===1?1:(i+n)%3]);else if((i===0&&n%2===1)||n===1)p.classList.add('red');inner.appendChild(p);}d.appendChild(inner);
-  }else if(f.suit==='c'){const x=document.createElement('div');x.className='character';x.textContent=CN[f.n]||f.n;const s=document.createElement('small');s.textContent='萬';x.appendChild(s);d.appendChild(x);}
-  else if(f.suit==='honor'){const x=document.createElement('div');x.className='honor';x.textContent=f.symbol; x.style.color=face==='r'?'#a63345':face==='g'?'#267047':'#3d3c55';const s=document.createElement('small');s.textContent=face.toUpperCase();x.appendChild(s);d.appendChild(x);}
-  else {const x=document.createElement('div');x.className=f.suit;x.textContent=f.suit==='flower'?['✿','❀','✾','❁'][f.n-1]:['✽','☀','❧','❄'][f.n-1];const s=document.createElement('small');s.textContent=(f.suit==='flower'?'F':'S')+f.n;x.appendChild(s);d.appendChild(x);}return d;
-}
 const CN=['','一','二','三','四','五','六','七','八','九'];
-function renderViolet(face){
-  const f=E.FACES[face],d=document.createElement('div');d.className='face violet-face';
-  if(f.suit==='d'||f.suit==='b'){
-    const inner=document.createElement('div'),n=f.n,cols=n===1?1:n<=6?2:3,rows=Math.ceil(n/cols);
-    inner.className=f.suit==='d'?'porcelain-blooms':'porcelain-leaves';
-    inner.style.setProperty('--cols',cols);inner.style.setProperty('--rows',rows);
-    for(let i=0;i<n;i++){const p=document.createElement('span');p.className=f.suit==='d'?'porcelain-bloom':'porcelain-leaf';p.textContent=f.suit==='d'?'✿':'◆';inner.appendChild(p);}
-    const numeral=document.createElement('span');numeral.className='tile-numeral';numeral.textContent=n;
-    d.append(inner,numeral);
-  }else if(f.suit==='c'){
-    const x=document.createElement('div');x.className='botanical-character';x.textContent=f.n;const s=document.createElement('small');s.textContent='❧';x.appendChild(s);d.appendChild(x);
+const SET_LABELS={classic:{d:'DOT',b:'BAM',c:'CHAR'},violet:{d:'BLOOM',b:'LEAF',c:'SPRAY'},bibliophile:{d:'COIN',b:'QUILL',c:'BOOK'},owl:{d:'OWL',b:'FEATHER',c:'ACORN'}};
+const HONORS={e:['東','E','☀'],s:['南','S','♜'],w:['西','W','☾'],n:['北','N','✦'],r:['中','RD','♛'],g:['發','GD','❧'],q:['白','WD','◇']};
+function renderFace(face,tileSet=state?.tileSet||'classic'){
+  const f=E.FACES[face],d=document.createElement('div');d.className='face crafted-face';
+  const number=document.createElement('span'),symbol=document.createElement('span'),label=document.createElement('span');
+  number.className='crafted-index';symbol.className='crafted-symbol';label.className='crafted-label';
+  if(['d','b','c'].includes(f.suit)){
+    number.textContent=f.n;label.textContent=SET_LABELS[tileSet][f.suit];
+    if(tileSet==='classic'&&f.suit!=='c'){
+      const n=f.n,cols=n===1?1:n<=6?2:3,rows=Math.ceil(n/cols);symbol.className='crafted-symbol classic-pattern';
+      symbol.style.setProperty('--cols',cols);symbol.style.setProperty('--rows',rows);
+      for(let i=0;i<n;i++){const p=document.createElement('span');p.className='motif motif-classic-'+f.suit;symbol.append(p);}
+    }else if(tileSet==='classic'){
+      symbol.className='crafted-symbol character-stamp';const cn=document.createElement('span');cn.textContent=CN[f.n]+'萬';symbol.append(cn);
+    }else symbol.classList.add('motif','motif-'+tileSet+'-'+f.suit);
+  }else if(f.suit==='honor'){
+    const [cn,tag,ornament]=HONORS[face];symbol.textContent=tileSet==='classic'?cn:ornament;symbol.classList.add('crafted-honor','honor-'+face);label.textContent=tag;number.textContent=tag;
   }else{
-    const labels={e:['☀','E'],s:['♜','S'],w:['☾','W'],n:['✦','N'],r:['❦','RD'],g:['❧','GD'],q:['◇','WD'],f1:['✿','F1'],f2:['❀','F2'],f3:['✾','F3'],f4:['❁','F4'],t1:['✽','S1'],t2:['☀','S2'],t3:['❧','S3'],t4:['❄','S4']};
-    const [sym,label]=labels[face],x=document.createElement('div');x.className='botanical-honor';x.textContent=sym;const tag=document.createElement('small');tag.textContent=label;x.appendChild(tag);d.appendChild(x);
+    symbol.textContent=f.suit==='flower'?['✿','❀','✾','❁'][f.n-1]:['✽','☀','❧','❄'][f.n-1];symbol.classList.add('crafted-honor',f.suit==='flower'?'flower-symbol':'season-symbol');number.textContent=f.n;label.textContent=f.suit==='flower'?'FLOWER':'SEASON';
   }
-  return d;
-}
-function renderBook(face){
-  const f=E.FACES[face],d=document.createElement('div'),x=document.createElement('span'),label=document.createElement('span');
-  d.className='face book-face book-'+({d:'dot',b:'bamboo',c:'character'}[f.suit]||'honor');
-  x.className='book-symbol';label.className='book-label';
-  const honors={e:['☉','E'],s:['♜','S'],w:['☾','W'],n:['✧','N'],r:['♛','RD'],g:['❧','GD'],q:['◇','WD']};
-  if(f.n&&['d','b','c'].includes(f.suit)){x.textContent=f.n;label.textContent=({d:'COIN',b:'QUILL',c:'BOOK'})[f.suit];}
-  else if(f.suit==='honor'){[x.textContent,label.textContent]=honors[face];}
-  else{x.textContent=f.suit==='flower'?'✿':'✦';label.textContent=(f.suit==='flower'?'F':'S')+f.n;}
-  d.append(x,label);return d;
+  d.append(number,symbol,label);return d;
 }
 function previewSets(){
-  for(const [id,set] of [['classicPreview','classic'],['violetPreview','violet'],['bibliophilePreview','bibliophile']]){
+  for(const [id,set] of [['classicPreview','classic'],['violetPreview','violet'],['bibliophilePreview','bibliophile'],['owlPreview','owl']]){
     const root=$(id);root.replaceChildren();
     for(const face of ['d3','b4','c6','r','f1']){const tile=document.createElement('div');tile.className='preview-tile '+(set!=='classic'?set+'-tile':'');tile.appendChild(renderFace(face,set));root.appendChild(tile);}
   }
@@ -146,7 +134,7 @@ function renderBoard(){
   if(g.completed&&!ranked()){
     const t=g.treasure&&E.TREASURES[g.treasure];$('finishArt').hidden=!t;if(t)$('finishArt').src=artFor(g.treasure);
     $('finishText').textContent=(t?t.name+' is safely in your collection. ':'')+'+'+E.rewardFor(g.layout)+' Bookmarks.';
-    $('unlockText').hidden=!['amethyst-owl','collected-poems'].includes(g.treasure);$('unlockText').textContent=g.treasure==='amethyst-owl'?'Violet Porcelain is available in the Tile Cabinet.':'Gilded Library is available in the Tile Cabinet.';
+    $('unlockText').hidden=!['amethyst-owl','collected-poems','owl-clock'].includes(g.treasure);$('unlockText').textContent=g.treasure==='amethyst-owl'?'Violet Porcelain is available in the Tile Cabinet.':g.treasure==='owl-clock'?'Owl Cabinet is available in the Tile Cabinet.':'Gilded Library and the Library room are available.';
   }
 }
 function renderDaily(){
@@ -209,14 +197,14 @@ function renderLeague(){
 function renderCollection(){
   if(selectedRoom==='library'&&!E.libraryUnlocked(state))selectedRoom='parlour';
   const library=selectedRoom==='library',open=E.libraryUnlocked(state);
-  $('roomName').textContent=library?'The Library':'The Violet Parlour';$('roomHint').textContent=library?'Three independent display surfaces. Tap a location to decorate.':'Tap the table to arrange your treasured finds.';
+  $('roomName').textContent=library?'The Library':'The Violet Parlour';$('roomHint').textContent=library?'Unlock display surfaces as you play. Tap an open location to decorate.':'Tap the table to arrange your treasured finds.';
   $('roomParlour').setAttribute('aria-pressed',String(!library));$('roomLibrary').setAttribute('aria-pressed',String(library));$('roomLibrary').disabled=!open;$('libraryLock').hidden=open;
   $('roomScene').classList.toggle('library',library);$('roomBackdrop').src=library?'./assets/violet-library.webp':'./assets/violet-parlour.webp';$('roomBackdrop').alt=library?'The Library, with walnut shelves, a purple reading chair and three display surfaces':'The Violet Parlour, with a plum settee and antique glass';
   $('roomSlots').replaceChildren();$('roomSlotList').replaceChildren();
   for(const [slot,info] of Object.entries(E.SLOTS)){
-    if(info.room!==selectedRoom)continue;const id=state.rooms[slot],btn=document.createElement('button');btn.className='room-slot'+(!id?' empty':'');btn.dataset.slot=slot;btn.setAttribute('aria-label',info.name+(id?': '+E.TREASURES[id].name:': choose treasure'));btn.onclick=()=>decorateSlot(slot);
-    if(id){const img=document.createElement('img');img.src=artFor(id);img.alt=E.TREASURES[id].name;btn.append(img);}else{const plus=document.createElement('span');plus.className='slot-plus';plus.textContent='+';plus.setAttribute('aria-hidden','true');btn.append(plus);}
-    $('roomSlots').append(btn);const list=document.createElement('button');list.className='secondary';list.textContent=info.name+' · '+(id?E.TREASURES[id].name:'Empty');list.onclick=()=>decorateSlot(slot);$('roomSlotList').append(list);
+    if(info.room!==selectedRoom)continue;const id=state.rooms[slot],openSlot=E.slotUnlocked(state,slot),requirement=E.slotRequirement(slot,state),btn=document.createElement('button');btn.className='room-slot'+(!id?' empty':'')+(!openSlot?' locked-slot':'');btn.disabled=!openSlot;btn.dataset.slot=slot;btn.setAttribute('aria-label',info.name+(!openSlot?': locked — '+requirement:id?': '+E.TREASURES[id].name:': choose treasure'));btn.onclick=()=>decorateSlot(slot);
+    if(id){const img=document.createElement('img');img.src=artFor(id);img.alt=E.TREASURES[id].name;btn.append(img);}else{const plus=document.createElement('span');plus.className='slot-plus';plus.textContent=openSlot?'+':'🔒';plus.setAttribute('aria-hidden','true');btn.append(plus);}
+    $('roomSlots').append(btn);const list=document.createElement('button');list.className='secondary';list.disabled=!openSlot;list.textContent=info.name+' · '+(!openSlot?requirement:id?E.TREASURES[id].name:'Empty');list.onclick=()=>decorateSlot(slot);$('roomSlotList').append(list);
   }
   $('collectionSets').replaceChildren();
   for(const c of E.COLLECTIONS){const n=c.items.filter(x=>state.owned.includes(x)).length,card=document.createElement('article');card.className='collection-set';
@@ -243,7 +231,7 @@ function decorOption(label,description,art,click){
   const b=document.createElement('button');b.className='decorate-option';if(art){const img=document.createElement('img');img.src=art;img.alt='';b.append(img);}const span=document.createElement('span');span.textContent=label;if(description){const sub=document.createElement('small');sub.textContent=description;span.append(sub);}b.append(span);b.onclick=click;$('decorateOptions').append(b);
 }
 function beginDecor(title){$('decorateTitle').textContent=title;$('decorateOptions').replaceChildren();}
-async function applyDecor(next){if(!next||busy)return;$('decorateDialog').close();await commit(next,'Your room has been updated.');}
+async function applyDecor(next){if(!next||busy)return;$('decorateDialog').close();if(await commit(next,'Your room has been updated.'))animateOwl('roomOwl','flourish');}
 function decorateSlot(slot){
   if(!E.slotUnlocked(state,slot))return;beginDecor(E.SLOTS[slot].name);const current=state.rooms[slot];
   if(current)decorOption('Remove '+E.TREASURES[current].name,'Return to treasure cabinet',artFor(current),()=>applyDecor(E.removeFromSlot(state,slot)));
@@ -276,7 +264,7 @@ function render(){
   const violetAvailable=E.hasTileSet(state,'violet');
   $('selectClassic').disabled=state.tileSet==='classic';$('selectClassic').textContent=state.tileSet==='classic'?'In use':'Use Classic Ivory';
   $('selectViolet').disabled=!violetAvailable||state.tileSet==='violet';$('selectViolet').textContent=!violetAvailable?'Locked':state.tileSet==='violet'?'In use':'Use Violet Porcelain';
-  $('violetUnlock').hidden=violetAvailable;const libraryAvailable=E.hasTileSet(state,'bibliophile');$('selectBibliophile').disabled=!libraryAvailable||state.tileSet==='bibliophile';$('selectBibliophile').textContent=!libraryAvailable?'Locked':state.tileSet==='bibliophile'?'In use':'Use Gilded Library';$('bibliophileUnlock').hidden=libraryAvailable;document.querySelectorAll('.set-card').forEach(c=>c.classList.toggle('active-set',c.dataset.set===state.tileSet));
+  $('violetUnlock').hidden=violetAvailable;const libraryAvailable=E.hasTileSet(state,'bibliophile');$('selectBibliophile').disabled=!libraryAvailable||state.tileSet==='bibliophile';$('selectBibliophile').textContent=!libraryAvailable?'Locked':state.tileSet==='bibliophile'?'In use':'Use Gilded Library';$('bibliophileUnlock').hidden=libraryAvailable;const owlAvailable=E.hasTileSet(state,'owl');$('selectOwl').disabled=!owlAvailable||state.tileSet==='owl';$('selectOwl').textContent=!owlAvailable?'Locked':state.tileSet==='owl'?'In use':'Use Owl Cabinet';$('owlUnlock').hidden=owlAvailable;document.querySelectorAll('.set-card').forEach(c=>c.classList.toggle('active-set',c.dataset.set===state.tileSet));
   $('motion').checked=state.motion;$('showFree').checked=state.showFree;renderBoard();
 }
 async function touch(id){
@@ -297,7 +285,7 @@ async function touch(id){
   }else {selected=id;status('Choose a matching free tile.');renderBoard();}
 }
 function switchView(tab,renderNow=true){
-  const prior=visibleOwl();if(prior)stopOwl(prior);activeTab=tab;document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==(['league-match','daily-play'].includes(tab)?'play':tab));
+  lastRaceLead=null;const prior=visibleOwl();if(prior)stopOwl(prior);activeTab=tab;document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==(['league-match','daily-play'].includes(tab)?'play':tab));
   document.querySelectorAll('.tab').forEach(b=>{const selected=b.dataset.tab===(tab==='league-match'?'league':tab==='daily-play'?'daily':tab);b.classList.toggle('active',selected);b.setAttribute('aria-current',selected?'page':'false')});
   selected=null;hinted=[];owlReaction='';if(ranked()&&!document.hidden)runSince=performance.now();if(renderNow)render();
 }
@@ -342,28 +330,96 @@ $('restart').onclick=async()=>{if(confirm('Restart this puzzle from its original
 $('selectClassic').onclick=()=>commit(E.selectTileSet(state,'classic'),'Classic Ivory selected.');
 $('selectViolet').onclick=()=>commit(E.selectTileSet(state,'violet'),'Violet Porcelain selected.');
 $('selectBibliophile').onclick=()=>commit(E.selectTileSet(state,'bibliophile'),'Gilded Library selected.');
+$('selectOwl').onclick=()=>commit(E.selectTileSet(state,'owl'),'Owl Cabinet selected.');
 previewSets();
 for(const key of ['motion','showFree'])$(key).onchange=async e=>{if(!state)return;const next=clone(state);next[key]=e.target.checked;await commit(next,'Preference saved.');};
-$('exportSave').onclick=()=>{if(!state)return;const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Parliament-of-Treasures-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status('Backup file prepared. Keep it somewhere safe in Files.');};
-$('importSave').onclick=()=>$('fileInput').click();
-$('fileInput').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy)return;try{if(file.size>10_000_000)throw Error('File too large');const next=E.validateSave(JSON.parse(await file.text()));if(confirm('Restore this backup? It replaces your current progress.')){selected=null;hinted=[];await commit(next,'Backup restored successfully.',true);}}catch(err){status('Backup could not be opened: '+err.message+'. Your current progress was not changed.');}};
+function exportBackup(){
+  if(!state||busy)return false;if(saveLocked){status('The existing save needs recovery. Open Caretaker mode to restore a valid backup.');return false;}
+  const data=ranked()?checkpoint():state;
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='Parliament-of-Treasures-save-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  status('Backup file prepared. Keep it somewhere safe in Files.');return true;
+}
+$('exportSave').onclick=exportBackup;
+let holdTimer=0,caretakerExported=false;
+function clearHold(){clearTimeout(holdTimer);holdTimer=0;}
+function resetForm(){
+  caretakerExported=false;$('backupConfirmed').checked=false;$('backupConfirmed').disabled=true;$('resetPhrase').value='';$('resetPhrase').disabled=true;$('resetGame').disabled=true;$('caretakerMessage').textContent='';
+}
+function openCaretaker(){
+  if(!state||busy||activeTab!=='settings')return;
+  resetForm();$('caretakerBackup').disabled=saveLocked;$('caretakerDialog').showModal();
+}
+function beginHold(){if(activeTab!=='settings'||holdTimer)return;holdTimer=setTimeout(()=>{holdTimer=0;openCaretaker();},4000);}
+const version=$('versionHold');
+version.addEventListener('pointerdown',beginHold);
+for(const type of ['pointerup','pointercancel','pointerleave','blur'])version.addEventListener(type,clearHold);
+version.addEventListener('contextmenu',e=>e.preventDefault());
+version.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)beginHold();}});
+version.addEventListener('keyup',clearHold);
+document.addEventListener('visibilitychange',clearHold);
+$('closeCaretaker').onclick=()=>$('caretakerDialog').close();
+$('caretakerDialog').addEventListener('close',resetForm);
+function refreshReset(){
+  const ready=caretakerExported&&$('backupConfirmed').checked&&!saveLocked;
+  $('resetPhrase').disabled=!ready;$('resetGame').disabled=!(ready&&$('resetPhrase').value==='RESET PARLIAMENT');
+}
+$('caretakerBackup').onclick=()=>{if(exportBackup()){caretakerExported=true;$('backupConfirmed').disabled=false;$('caretakerMessage').textContent='Backup prepared. Check that the file has been saved in Files before continuing.';}};
+$('backupConfirmed').onchange=refreshReset;$('resetPhrase').oninput=refreshReset;
+$('resetGame').onclick=async()=>{
+  if(busy||saveLocked||!$('caretakerDialog').open||!caretakerExported||!$('backupConfirmed').checked||$('resetPhrase').value!=='RESET PARLIAMENT')return;
+  if(!confirm('Permanently replace all current progress on this device with a fresh game? Only the external backup can restore it.'))return;
+  const next=E.freshState(rand(),gameId());
+  if(await commit(next,'A fresh start.')){lastDaily=null;dailyPageDate=null;selectedRoom='parlour';$('caretakerDialog').close();switchView('play');}
+};
+$('importSave').onclick=()=>{if($('caretakerDialog').open)$('fileInput').click();};
+$('fileInput').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy||!$('caretakerDialog').open)return;try{if(file.size>10_000_000)throw Error('File too large');const next=E.validateSave(JSON.parse(await file.text()));if(confirm('Restore this backup? It replaces your current progress.')){selected=null;hinted=[];if(await commit(next,'Backup restored successfully.',true)){resetForm();$('caretakerBackup').disabled=false;$('caretakerMessage').textContent='Backup restored successfully. Export a new backup before resetting.';}}}catch(err){$('caretakerMessage').textContent='Backup could not be opened: '+err.message+'. Your current progress was not changed.';}};
 $('requestPersist').onclick=async()=>{try{await navigator.storage?.persist?.();}catch{}updateStorageStatus();};
 function resize(){cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(renderBoard);}
 window.addEventListener('resize',resize);window.addEventListener('orientationchange',resize);if('ResizeObserver' in window)new ResizeObserver(resize).observe($('boardShell'));
-async function setupPWA(){
-  if(!('serviceWorker' in navigator)){ $('offlineStatus').textContent='Offline support unavailable in this browser. Use HTTPS or localhost.';return;}
+const updateStatus=message=>{$('updateStatus').textContent=message;};
+let checkingUpdate=false,applyingUpdate=false;
+function showUpdate(){
+  $('updateBtn').hidden=!reg?.waiting;
+  if(reg?.waiting)updateStatus('An update is downloaded and ready to apply.');
+}
+async function verifyOffline(){
   try{
-    reg=await navigator.serviceWorker.register('./sw.js');
-    const show=async()=>{
-      const active=await navigator.serviceWorker.ready;
-      const cacheNames=await caches.keys();const latest=cacheNames.includes('parliament-v0.4.0')&&await (async()=>{const c=await caches.open('parliament-v0.4.0');const core=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/bramble-v2.webp','./assets/amethyst-owl.webp','./assets/violet-parlour.webp','./assets/montague.webp','./assets/beatrix.webp','./assets/isadora.webp','./assets/violet-teapot.webp','./assets/collected-poems.webp','./assets/twilight-lamp.webp','./assets/bramble-animation.webp','./assets/violet-library.webp','./assets/owl-clock.webp','./assets/violet-journal.webp','./assets/magnifier.webp','./assets/owl-bookend.webp'];return (await Promise.all(core.map(u=>c.match(new URL(u,location.href).href)))).every(Boolean);})();
-      $('offlineStatus').textContent=active.active&&latest&&navigator.serviceWorker.controller?'Offline cache ready for this version. Test by launching in airplane mode.':'Installation in progress; keep the app open while content downloads.';
-      $('updateBtn').hidden=!reg.waiting;
-    };
-    reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',()=>{if(reg.installing?.state==='installed'||reg.waiting)show().catch(()=>{});}));
-    navigator.serviceWorker.addEventListener('controllerchange',()=>show().catch(()=>{}));
-    $('updateBtn').onclick=()=>{if(!busy&&reg.waiting){reg.waiting.postMessage('SKIP_WAITING');navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});}};
-    await show();
+    const core=await caches.open('parliament-v'+E.VERSION);
+    const files=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/bramble-v2.webp','./assets/bramble-animation.webp','./assets/violet-parlour.webp','./assets/violet-library.webp',...Object.values(E.TREASURES).map(t=>'./assets/'+t.art),...E.RIVALS.map(r=>'./assets/'+r.art),...Object.keys(E.TILE_SETS).flatMap(set=>['d','b','c'].map(suit=>'./assets/motif-'+set+'-'+suit+'.webp'))];
+    const ready=navigator.serviceWorker.controller&&(await Promise.all(files.map(f=>core.match(new URL(f,location.href).href)))).every(Boolean);
+    $('offlineStatus').textContent=ready?'Offline cache ready for this version. Test by launching in airplane mode.':'Installation in progress; keep the app open while content downloads.';
+  }catch{$('offlineStatus').textContent='Offline readiness could not be verified.';}
+}
+function waitForInstall(worker){
+  if(!worker||['installed','activated','redundant'].includes(worker.state))return Promise.resolve();
+  return new Promise(resolve=>{let timer;const done=()=>{clearTimeout(timer);worker.removeEventListener('statechange',changed);resolve();};const changed=()=>{if(['installed','activated','redundant'].includes(worker.state))done();};worker.addEventListener('statechange',changed);timer=setTimeout(done,25000);changed();});
+}
+$('checkUpdate').onclick=async()=>{
+  if(checkingUpdate||applyingUpdate)return;
+  if(!reg){updateStatus('Offline setup is not ready yet. Reopen the app while connected.');return;}
+  if(reg.waiting){showUpdate();return;}
+  if(!navigator.onLine){updateStatus('Connect to the internet to check for updates.');return;}
+  checkingUpdate=true;$('checkUpdate').disabled=true;updateStatus('Checking for updates…');
+  try{
+    await reg.update();const installing=reg.installing;await waitForInstall(installing);
+    if(reg.waiting)showUpdate();
+    else if(reg.installing)updateStatus('Update downloading. Keep this app open.');
+    else if(installing?.state==='redundant')updateStatus('Download did not finish. Try again when connected.');
+    else updateStatus('You are up to date.');
+    await verifyOffline();
+  }catch{updateStatus('Unable to check for updates. Connect to the internet and try again.');}
+  finally{checkingUpdate=false;$('checkUpdate').disabled=false;}
+};
+async function setupPWA(){
+  if(!('serviceWorker' in navigator)){$('offlineStatus').textContent='Offline support unavailable in this browser. Use HTTPS or localhost.';$('checkUpdate').disabled=true;return;}
+  try{
+    reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+    const track=()=>{const worker=reg.installing;if(!worker)return;worker.addEventListener('statechange',()=>{showUpdate();if(['installed','activated','redundant'].includes(worker.state))verifyOffline();});};
+    reg.addEventListener('updatefound',track);track();
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(applyingUpdate){location.reload();return;}showUpdate();verifyOffline();});
+    $('updateBtn').onclick=()=>{if(busy||!reg.waiting||applyingUpdate)return;applyingUpdate=true;$('updateBtn').disabled=true;updateStatus('Applying update… Your saved progress will be preserved.');reg.waiting.postMessage('SKIP_WAITING');setTimeout(()=>{if(applyingUpdate){applyingUpdate=false;$('updateBtn').disabled=false;updateStatus('Update applied or still activating. Close and reopen the app to check your version.');}},15000);};
+    await navigator.serviceWorker.ready;await verifyOffline();showUpdate();
   }catch(e){$('offlineStatus').textContent='Offline setup failed: '+e.message;}
 }
 async function init(){

@@ -66,3 +66,43 @@ nav{flex-wrap:wrap}nav button{white-space:nowrap}
 @media(max-width:580px){.banner-owl{width:80px;height:80px;flex:0 0 80px}.daily-stats,.collection-sets{grid-template-columns:1fr}.daily-feature{padding:12px}.daily-archive{gap:7px}.daily-card{padding:9px}.archive-heading{gap:7px}.room-nav button{min-width:0;flex:1}.nav button{flex:1 1 auto}}
 .parlour .room-owl.bramble-sprite{left:17.8%;bottom:22%;height:23%;width:auto;aspect-ratio:1;max-width:none;filter:drop-shadow(0 5px 3px #3d243c61)}
 .parlour.library .room-owl.bramble-sprite{left:4.5%;bottom:25%;height:24%}
+
+/* Antiquarian tile cabinet — unique engraved art, with prominent matching indices. */
+.tile,.preview-tile{background:linear-gradient(135deg,#fffdf4,#faf1d9 58%,#e5cea5);border-color:#bb9860;box-shadow:inset 0 0 0 1px #fff9e8,inset 0 0 0 3px #bd935322,0 var(--depth,4px) 0 #9a754d,1px calc(var(--depth,4px) + 2px) 4px #211223a6}
+.tile.violet-tile,.preview-tile.violet-tile{background:linear-gradient(145deg,#fffdf7,#f8ebf7 58%,#dcc0e2);border-color:#9869ac;box-shadow:inset 0 0 0 1px #fff, inset 0 0 0 3px #9260b52c,0 var(--depth,4px) 0 #795280,1px calc(var(--depth,4px) + 2px) 4px #25152b9c}
+.tile.bibliophile-tile,.preview-tile.bibliophile-tile{background:linear-gradient(140deg,#fff8df,#f7e6b9);border-color:#ad8342;box-shadow:inset 0 0 0 2px #193452,inset 0 0 0 3px #ccab60,0 var(--depth,4px) 0 #253d58,1px calc(var(--depth,4px) + 2px) 4px #171e309c}
+.tile.owl-tile,.preview-tile.owl-tile{background:linear-gradient(140deg,#fffbef,#f4e1ba);border-color:#946834;box-shadow:inset 0 0 0 1px #fff2cc,inset 0 0 0 3px #92623939,0 var(--depth,4px) 0 #78513e,1px calc(var(--depth,4px) + 2px) 4px #29202a9c}
+.crafted-face{position:relative;width:92%;height:94%;display:grid;grid-template-rows:21% minmax(0,1fr) 20%;justify-items:center;align-items:center;line-height:1;color:#302237;overflow:hidden;padding:1px}
+.crafted-index{font:800 calc(var(--face-size)*.69)/1 system-ui;align-self:center;letter-spacing:-.03em;text-shadow:0 1px #fff}
+.crafted-label{font:800 calc(var(--face-size)*.41)/1 system-ui;letter-spacing:-.035em;white-space:nowrap;color:#453444}
+.crafted-symbol{height:100%;width:100%;min-height:0;display:grid;place-items:center}
+.motif{background-repeat:no-repeat;background-position:center;background-size:contain;mix-blend-mode:multiply}
+.classic-pattern{grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));gap:0;width:90%;height:100%}
+.classic-pattern .motif{width:100%;height:100%}
+.character-stamp{background:url('./assets/motif-classic-c.webp') center/contain no-repeat}
+.character-stamp span{color:#741e26;font-family:Georgia,serif;font-size:calc(var(--face-size)*.82);font-weight:800;line-height:1;background:#fff6e4e8;border-radius:5px;padding:2px;text-shadow:0 1px white}
+.crafted-honor{font-family:Georgia,serif;font-weight:700;font-size:calc(var(--face-size)*1.05);color:#3e365d}
+.honor-r{color:#a2243c}.honor-g,.season-symbol{color:#235934}.honor-q{color:#374b70}.flower-symbol{color:#723b87}
+.tile.selected{outline:3px solid #f6c848;outline-offset:-3px;box-shadow:0 0 0 2px #ecc96e,0 var(--depth,4px) 0 #b29368,0 5px 12px #fad77e66}
+.tile.hinted{outline:3px dashed #6b3fa3;outline-offset:-4px;box-shadow:0 0 0 2px #efd1ff,0 var(--depth,4px) 0 #846a99}
+.preview-tile{aspect-ratio:.8}
+.locked-slot{opacity:.7;cursor:not-allowed!important;border-style:dotted!important}.room-slot-list button:disabled{opacity:.74;white-space:normal;text-align:left}
+.version-hold{background:none;color:inherit;border:0;padding:4px 0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:inherit;cursor:default}
+#caretakerDialog{max-width:min(540px,94vw);max-height:92vh;overflow:auto}
+.caretaker-tools,.caretaker-danger{padding:13px;margin:12px 0}.caretaker-danger{border-color:#ad7778;background:#fff5f1}
+.caretaker-danger>label{display:block;margin:12px 0;color:#603333;line-height:1.4}
+.reset-check input{width:22px;height:22px;vertical-align:middle;accent-color:#624675}
+#resetPhrase{display:block;width:100%;padding:12px;border:1px solid #ad7778;border-radius:8px;font:inherit;background:#fff}
+.danger{color:white;background:#9a3841;border:1px solid #782b34;padding:12px 18px;border-radius:10px;min-height:44px;font-weight:700;margin-top:10px;width:100%}.danger:disabled{opacity:.4;cursor:not-allowed}
+.motif-classic-d{background-image:url('./assets/motif-classic-d.webp')}
+.motif-classic-b{background-image:url('./assets/motif-classic-b.webp')}
+.motif-classic-c{background-image:url('./assets/motif-classic-c.webp')}
+.motif-violet-d{background-image:url('./assets/motif-violet-d.webp')}
+.motif-violet-b{background-image:url('./assets/motif-violet-b.webp')}
+.motif-violet-c{background-image:url('./assets/motif-violet-c.webp')}
+.motif-bibliophile-d{background-image:url('./assets/motif-bibliophile-d.webp')}
+.motif-bibliophile-b{background-image:url('./assets/motif-bibliophile-b.webp')}
+.motif-bibliophile-c{background-image:url('./assets/motif-bibliophile-c.webp')}
+.motif-owl-d{background-image:url('./assets/motif-owl-d.webp')}
+.motif-owl-b{background-image:url('./assets/motif-owl-b.webp')}
+.motif-owl-c{background-image:url('./assets/motif-owl-c.webp')}

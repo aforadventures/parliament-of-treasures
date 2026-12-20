@@ -1,4 +1,14 @@
-# A Parliament of Treasures — Daily Puzzles & The Library v0.4.0
+# A Parliament of Treasures — The Antiquarian Update v0.5.0
+
+## New in v0.5.0
+
+- Original illustrated Classic Ivory, Violet Porcelain and Gilded Library motifs; Owl Cabinet unlocked by the Owl Mantel Clock. All four sets share the same matching groups and saved boards.
+- Four new curios and a collection bonus. The Library side table opens with Collected Poems, the shelf after six completed puzzles (normal, daily or ranked), and the writing desk with Twilight Lamp. Existing unlocked Library slots are grandfathered permanently.
+- Settings → Check for updates → Apply downloaded update when available. Progress remains in IndexedDB. Installation is still subject to iPadOS browser caching.
+- Caretaker mode: open Settings and hold the footer version for four seconds. Export a backup, verify it in Files, check the confirmation, and type RESET PARLIAMENT for the destructive reset, then confirm. Restore backup is also in Caretaker mode. This is an accidental-reset safeguard, not authentication or protection from OS-level site-data deletion. Never reset a live save to test the feature.
+- New test: `node antiquarian-test.mjs` checks schema-5 migration, all active boards, slot gates, all four tile sets, new collectibles and offline asset paths.
+
+
 
 See **RELEASE-NOTES.md** for the current revision. Run `node tests.mjs && node upgrade-test.mjs && node league-test.mjs && node daily-room-test.mjs` to verify the engine and migration. The original feasibility information below is retained as historical context; some feature descriptions and counts below are superseded by the release notes.
 

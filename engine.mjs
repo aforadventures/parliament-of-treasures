@@ -1,6 +1,6 @@
-export const VERSION = '0.4.0';
-export const SAVE_VERSION = 5;
-export const TILE_SETS={classic:{name:'Classic Ivory'},violet:{name:'Violet Porcelain',requires:'amethyst-owl'},bibliophile:{name:'Gilded Library',requires:'collected-poems'}};
+export const VERSION = '0.5.0';
+export const SAVE_VERSION = 6;
+export const TILE_SETS={classic:{name:'Classic Ivory'},violet:{name:'Violet Porcelain',requires:'amethyst-owl'},bibliophile:{name:'Gilded Library',requires:'collected-poems'},owl:{name:'Owl Cabinet',requires:'owl-clock'}};
 export function hasTileSet(state,id){return !!TILE_SETS[id]&&(!TILE_SETS[id].requires||state.owned.includes(TILE_SETS[id].requires));}
 export function selectTileSet(state,id){if(!hasTileSet(state,id))return null;return {...state,tileSet:id};}
 export const TREASURES={
@@ -11,17 +11,32 @@ export const TREASURES={
   'owl-clock':{name:'Owl Mantel Clock',art:'owl-clock.webp',description:'A beautifully engraved antique brass timepiece.',source:'Treasure Hunt'},
   'violet-journal':{name:'Pressed Violet Journal',art:'violet-journal.webp',description:'A book of keepsakes, earned through seven daily puzzle clears.',source:'Daily Puzzles'},
   'magnifier':{name:'Antiquarian’s Lens',art:'magnifier.webp',description:'A brass magnifying glass for studying little treasures.',source:'Curiosity Market',price:55},
-  'owl-bookend':{name:'Owl Bookend',art:'owl-bookend.webp',description:'A carved walnut owl, ever watchful over your books.',source:'Treasure Hunt'}
+  'owl-bookend':{name:'Owl Bookend',art:'owl-bookend.webp',description:'A carved walnut owl, ever watchful over your books.',source:'Treasure Hunt'},
+  'violet-brooch':{name:'Amethyst Brooch',art:'violet-brooch.webp',description:'An heirloom violet stone nestled in antique gold filigree.',source:'Treasure Hunt'},
+  'owl-teacup':{name:'Owl Teacup',art:'owl-teacup.webp',description:'A tiny painted owl peers over gilded porcelain.',source:'Curiosity Market',price:35},
+  'antique-globe':{name:'Antiquarian’s Globe',art:'antique-globe.webp',description:'A miniature brass globe for dreams of distant lands.',source:'Curiosity Market',price:65},
+  'moonlit-inkwell':{name:'Moonlit Inkwell',art:'moonlit-inkwell.webp',description:'Violet glass fit for a writer’s desk, discovered in a Treasure Hunt.',source:'Treasure Hunt'}
 };
 export function nextTreasure(state){return Object.keys(TREASURES).find(id=>!state.owned.includes(id)&&TREASURES[id].source==='Treasure Hunt')||null;}
 export function purchase(state,id){const t=TREASURES[id];if(!t?.price||state.owned.includes(id)||state.bookmarks<t.price)return null;return {...state,bookmarks:state.bookmarks-t.price,owned:[...state.owned,id]};}
 export const COLLECTIONS=[
   {id:'violet-heirlooms',name:'Violet Heirlooms',items:['amethyst-owl','violet-teapot','owl-clock'],reward:20},
-  {id:'bookish-finds',name:'The Booklover’s Cabinet',items:['collected-poems','twilight-lamp','violet-journal','magnifier','owl-bookend'],reward:35}
+  {id:'bookish-finds',name:'The Booklover’s Cabinet',items:['collected-poems','twilight-lamp','violet-journal','magnifier','owl-bookend'],reward:35},
+  {id:'antiquarian-curios',name:'The Antiquarian’s Curios',items:['violet-brooch','owl-teacup','antique-globe','moonlit-inkwell'],reward:50}
 ];
 export const SLOTS={'parlour-table':{name:'Parlour table',room:'parlour'},'library-table':{name:'Library side table',room:'library'},'library-shelf':{name:'Library shelf',room:'library'},'library-desk':{name:'Writing desk',room:'library'}};
 export function libraryUnlocked(s){return s.owned.includes('collected-poems');}
-export function slotUnlocked(s,id){return !!SLOTS[id]&&(SLOTS[id].room==='parlour'||libraryUnlocked(s));}
+export function slotUnlocked(s,id){
+  if(!Object.hasOwn(SLOTS,id))return false;
+  if(id==='parlour-table')return true;
+  if(!libraryUnlocked(s))return false;
+  return id==='library-table'||s.legacySlots?.includes(id)||(id==='library-shelf'&&s.totalClears>=6)||(id==='library-desk'&&s.owned.includes('twilight-lamp'));
+}
+export function slotRequirement(id,s){
+  if(slotUnlocked(s,id))return '';
+  if(!libraryUnlocked(s))return 'Discover Collected Poems';
+  return id==='library-shelf'?'Clear 6 puzzles ('+Math.min(6,s.totalClears)+'/6)':id==='library-desk'?'Collect the Twilight Lamp (40 Bookmarks)':'';
+}
 export function emptyRooms(display=null){return {'parlour-table':display||null,'library-table':null,'library-shelf':null,'library-desk':null};}
 export function claimCollection(s,id){const c=COLLECTIONS.find(c=>c.id===id);if(!c||s.claimed.includes(id)||!c.items.every(t=>s.owned.includes(t)))return null;return {...s,bookmarks:s.bookmarks+c.reward,claimed:[...s.claimed,id]};}
 const EPS = 1e-6;
@@ -114,7 +129,7 @@ export function newGame(layout,seed,id,hunt=false){
   const {tiles}=generate(layout,seed);
   return {id,layout,seed,hunt,treasure:hunt?'amethyst-owl':null,original:tiles,tiles,history:[],moves:0,hints:0,shuffles:0,completed:false};
 }
-export function freshState(seed,id){return {schema:SAVE_VERSION,bookmarks:0,totalClears:0,owned:[],display:null,motion:true,showFree:true,tileSet:'classic',rooms:emptyRooms(),claimed:[],daily:freshDaily(),league:freshLeague(),game:newGame('petite',seed,id,true)};}
+export function freshState(seed,id){return {schema:SAVE_VERSION,bookmarks:0,totalClears:0,owned:[],display:null,motion:true,showFree:true,tileSet:'classic',rooms:emptyRooms(),legacySlots:[],claimed:[],daily:freshDaily(),league:freshLeague(),game:newGame('petite',seed,id,true)};}
 function copy(s){return structuredClone(s);}
 export function match(state,a,b){
   const g=state.game;
@@ -215,7 +230,7 @@ export function battleHint(state,elapsed){
   const b=state.league.battle;if(!b||!legalMatches(b.game.tiles).length)return null;
   return {...state,league:{...state.league,battle:{...b,elapsed:Math.max(b.elapsed,Math.round(elapsed)),game:{...b.game,hints:b.game.hints+1}}}};
 }
-export function migrate(raw){let s=copy(raw);if(s.schema===1){s.showFree=true;s.schema=2;}if(s.schema===2){s.tileSet='classic';s.schema=3;}if(s.schema===3){s.league=freshLeague();s.game.treasure=s.game.hunt&&!s.owned.includes('amethyst-owl')?'amethyst-owl':null;s.schema=4;}if(s.schema===4){s.rooms=emptyRooms(s.display);s.display=s.rooms['parlour-table'];s.claimed=[];s.daily=freshDaily();s.schema=5;}return s;}
+export function migrate(raw){let s=copy(raw);if(s.schema===1){s.showFree=true;s.schema=2;}if(s.schema===2){s.tileSet='classic';s.schema=3;}if(s.schema===3){s.league=freshLeague();s.game.treasure=s.game.hunt&&!s.owned.includes('amethyst-owl')?'amethyst-owl':null;s.schema=4;}if(s.schema===4){s.rooms=emptyRooms(s.display);s.display=s.rooms['parlour-table'];s.claimed=[];s.daily=freshDaily();s.schema=5;}if(s.schema===5){s.legacySlots=Array.isArray(s.owned)&&s.owned.includes('collected-poems')?['library-shelf','library-desk']:[];s.schema=6;}return s;}
 export function validateSave(raw){
   if(!raw||typeof raw!=='object')throw Error('Not a save file');
   const s=migrate(raw);
@@ -257,6 +272,7 @@ export function validateSave(raw){
   if(l.last!==null){const a=l.last;if(!a||!RIVALS.some(r=>r.id===a.rivalId)||!['win','loss','draw'].includes(a.result)||!['elapsed','adjusted','opTime','earned'].every(k=>count(a[k]))||!Number.isInteger(a.change)||a.change < -5||a.change>15||typeof a.concede!=='boolean')throw Error('Invalid league result');
     last={rivalId:a.rivalId,result:a.result,elapsed:a.elapsed,adjusted:a.adjusted,opTime:a.opTime,change:a.change,earned:a.earned,concede:a.concede};
   }
+  if(!Array.isArray(s.legacySlots)||new Set(s.legacySlots).size!==s.legacySlots.length||s.legacySlots.some(id=>!['library-shelf','library-desk'].includes(id))||(s.legacySlots.length&&!libraryUnlocked(s)))throw Error('Invalid legacy display unlocks');
   const rooms=s.rooms,roomItems=[];
   if(!rooms||Object.keys(rooms).length!==Object.keys(SLOTS).length||Object.keys(SLOTS).some(k=>!Object.hasOwn(rooms,k)||(rooms[k]!==null&&(!s.owned.includes(rooms[k])||!slotUnlocked(s,k)))))throw Error('Invalid room display');
   for(const id of Object.values(rooms))if(id!==null)roomItems.push(id);
@@ -271,5 +287,5 @@ export function validateSave(raw){
   let active=null;if(d.active!==null){const a=d.active;if(!a||!dateValid(a.date)||Object.hasOwn(completed,a.date))throw Error('Invalid active daily');
     const spec=dailySpec(a.date),g=checkGame(a.game);if(g.layout!==spec.layout||g.seed!==spec.seed||g.id!=='daily-'+a.date||g.hunt||g.completed)throw Error('Daily board differs from date');
     active={date:a.date,game:g};}
-  return {schema:SAVE_VERSION,bookmarks:s.bookmarks,totalClears:s.totalClears,owned:[...s.owned],display:s.display,rooms:{...rooms},claimed:[...s.claimed],daily:{active,completed},motion:s.motion,showFree:s.showFree,tileSet:s.tileSet,league:{points:l.points,best:l.best,wins:l.wins,losses:l.losses,draws:l.draws,battle,last},game};
+  return {schema:SAVE_VERSION,bookmarks:s.bookmarks,totalClears:s.totalClears,owned:[...s.owned],display:s.display,rooms:{...rooms},legacySlots:[...s.legacySlots],claimed:[...s.claimed],daily:{active,completed},motion:s.motion,showFree:s.showFree,tileSet:s.tileSet,league:{points:l.points,best:l.best,wins:l.wins,losses:l.losses,draws:l.draws,battle,last},game};
 }

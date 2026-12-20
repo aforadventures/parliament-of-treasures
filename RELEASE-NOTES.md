@@ -1,3 +1,17 @@
+# A Parliament of Treasures — v0.5.0
+
+## The Antiquarian Update
+
+- Reimagined three tile sets with original detailed porcelain, enamel, botanical and gilded illustrations, prominent matching indices and distinct palettes.
+- Owl Cabinet tile set, earned by discovering the Owl Mantel Clock.
+- Four new treasures: Amethyst Brooch, Owl Teacup (35 Bookmarks), Antiquarian’s Globe (65 Bookmarks) and Moonlit Inkwell. Antiquarian’s Curios collection pays 50 Bookmarks once.
+- Progressive Library display surfaces: Collected Poems unlocks the room and side table; six total puzzle clears unlock the shelf; Twilight Lamp unlocks the writing desk. Previous Library owners retain all display rights.
+- Bramble reacts to race leads, close contests, falling behind and rival finishes, and flourishes after decorating.
+- Manual update checking and download status in Settings.
+- Four-second version hold in Settings opens Caretaker mode; require exported backup, checked acknowledgement, exact typed phrase and final confirmation to start fresh. Backup restoration also moved there. No automatic reset.
+- Schema 6 migration tested against active ordinary, daily and League boards, room displays and settings from schema 5.
+- All new image assets packaged for offline play; no new runtime service or cost.
+
 # A Parliament of Treasures — v0.4.0
 ## Bramble comes to life, the Daily Puzzle, and the Library
 - Bramble has a new six-frame original illustrated sprite atlas, preserving his barn owl appearance and violet scarf. On-screen actions trigger different portraits/wing positions and timed motions: idle blinks and curious looks, gestures, wing raises, hops, hint pointing, celebrations and a subdued loss bow. Tapping Bramble on a puzzle triggers a greeting. He also blinks/looks around in rooms, the daily lobby and League lobby. The reduced-motion system preference and existing Animate Bramble toggle both stop animated reactions. This is key-pose sprite animation, not skeletal/rigged video.
