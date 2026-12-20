@@ -1,4 +1,4 @@
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 export const SAVE_VERSION = 6;
 export const TILE_SETS={classic:{name:'Classic Ivory'},violet:{name:'Violet Porcelain',requires:'amethyst-owl'},bibliophile:{name:'Gilded Library',requires:'collected-poems'},owl:{name:'Owl Cabinet',requires:'owl-clock'}};
 export function hasTileSet(state,id){return !!TILE_SETS[id]&&(!TILE_SETS[id].requires||state.owned.includes(TILE_SETS[id].requires));}

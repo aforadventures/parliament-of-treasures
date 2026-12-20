@@ -1,7 +1,8 @@
-# A Parliament of Treasures — v0.5.0
+# A Parliament of Treasures — v0.5.1
 
 ## The Antiquarian Update
 
+- v0.5.1: prevent Classic Ivory character labels from wrapping and enlarge the tile cabinet previews.
 - Reimagined three tile sets with original detailed porcelain, enamel, botanical and gilded illustrations, prominent matching indices and distinct palettes.
 - Owl Cabinet tile set, earned by discovering the Owl Mantel Clock.
 - Four new treasures: Amethyst Brooch, Owl Teacup (35 Bookmarks), Antiquarian’s Globe (65 Bookmarks) and Moonlit Inkwell. Antiquarian’s Curios collection pays 50 Bookmarks once.

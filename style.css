@@ -106,3 +106,7 @@ nav{flex-wrap:wrap}nav button{white-space:nowrap}
 .motif-owl-d{background-image:url('./assets/motif-owl-d.webp')}
 .motif-owl-b{background-image:url('./assets/motif-owl-b.webp')}
 .motif-owl-c{background-image:url('./assets/motif-owl-c.webp')}
+/* Keep the Chinese character artwork on a single line, including on compact boards. */
+.character-stamp span{white-space:nowrap;font-size:calc(var(--face-size)*.60);padding:1px 2px}
+.set-preview{min-height:120px;--face-size:clamp(17px,2.8vw,34px)}
+.set-preview .preview-tile{flex:0 1 74px;max-width:84px}

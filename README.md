@@ -1,6 +1,6 @@
-# A Parliament of Treasures — The Antiquarian Update v0.5.0
+# A Parliament of Treasures — The Antiquarian Update v0.5.1
 
-## New in v0.5.0
+## New in v0.5.1
 
 - Original illustrated Classic Ivory, Violet Porcelain and Gilded Library motifs; Owl Cabinet unlocked by the Owl Mantel Clock. All four sets share the same matching groups and saved boards.
 - Four new curios and a collection bonus. The Library side table opens with Collected Poems, the shelf after six completed puzzles (normal, daily or ranked), and the writing desk with Twilight Lamp. Existing unlocked Library slots are grandfathered permanently.
