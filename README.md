@@ -1,6 +1,6 @@
-# A Parliament of Treasures — Art & Tile Cabinet v0.2.0
+# A Parliament of Treasures — Owl League v0.3.0
 
-See **RELEASE-NOTES.md** for the current revision, migration tests and ranked competition backlog. The original feasibility information below is retained as context.
+See **RELEASE-NOTES.md** for the current revision. Run `node tests.mjs && node upgrade-test.mjs && node league-test.mjs` to verify the engine and migration. The original feasibility information below is retained as historical context; some feature descriptions and counts below are superseded by the release notes.
 
 This is a deliberately small **working-candidate technical prototype**, not the finished game. It is designed to prove the iPad installation, rendering, Mahjong rules, reward transaction, local save and offline architecture before substantial art production.
 

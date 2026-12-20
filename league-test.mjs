@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import * as E from './engine.mjs';
+import {readFileSync} from 'node:fs';
+const old=JSON.parse(readFileSync(new URL('./migration-fixture-v3.json',import.meta.url)));
+let s=E.validateSave(old);
+assert.deepEqual({...s.game,treasure:undefined},{...old.game,treasure:undefined});
+assert.equal(s.tileSet,'violet');assert.equal(s.bookmarks,old.bookmarks);assert.equal(s.display,old.display);
+assert.deepEqual(s.league,E.freshLeague());
+let normal=structuredClone(s.game);
+s=E.startBattle(s,'montague',23,'rank1');assert(s);assert.deepEqual(s.game,normal);assert.equal(E.startBattle(s,'beatrix',2,'blocked'),null);
+const sched=s.league.battle.schedule;assert.equal(sched.length,24);assert(sched.every((t,i)=>i===0||t>sched[i-1]));
+const sol=E.generate('petite',23).solution;
+s=E.battleHint(s,1000);assert.equal(s.league.battle.game.hints,1);
+s=E.battleMatch(s,...sol[0],2000);assert.deepEqual(E.validateSave(s),s);
+assert.deepEqual(s.game,normal);assert.equal(s.bookmarks,old.bookmarks);
+for(let i=1;i<sol.length;i++)s=E.battleMatch(s,...sol[i],2000+i*1000);
+assert.equal(s.league.battle,null);assert.equal(s.league.last.result,'win');assert.equal(s.league.wins,1);assert.equal(s.bookmarks,old.bookmarks+10);
+assert.deepEqual(s.game,normal);assert.equal(E.finishBattle(s),null);
+assert.deepEqual(E.validateSave(s),s);
+let losing=E.startBattle(s,'isadora',23,'rank2');
+for(const p of sol)losing=E.battleMatch(losing,...p,999999);
+assert.equal(losing.league.losses,1);assert.equal(losing.league.points,10);assert.equal(losing.bookmarks,s.bookmarks+5);
+let conceded=E.finishBattle(E.startBattle(losing,'beatrix',11,'rank3'),true);assert.equal(conceded.league.points,5);assert.equal(conceded.bookmarks,losing.bookmarks);
+for(const target of ['violet-teapot','collected-poems']){
+  s=E.chooseLayout(s,'library',65,'treasure'+target,true);assert.equal(s.game.treasure,target);
+  for(const p of E.generate('library',65).solution)s=E.match(s,...p);
+  assert(s.owned.includes(target));assert.deepEqual(E.validateSave(s),s);
+}
+assert.equal(E.nextTreasure(s),null);assert(E.hasTileSet(s,'bibliophile'));
+s={...s,bookmarks:40};s=E.purchase(s,'twilight-lamp');assert.equal(s.bookmarks,0);assert.equal(E.purchase(s,'twilight-lamp'),null);s=E.place(s,'twilight-lamp');assert.equal(s.display,'twilight-lamp');assert.deepEqual(E.validateSave(s),s);
+assert.throws(()=>E.validateSave({...s,league:{...s.league,points:-1}}));
+console.log('PASS: v3 migration, independent league board, deterministic rival, hint penalty, save round-trip, win/loss/concession payouts, exact-once rewards, hunts, market, placement and Gilded Library.');

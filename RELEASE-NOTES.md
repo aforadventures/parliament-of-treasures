@@ -1,23 +1,11 @@
-# A Parliament of Treasures — v0.2.0
-
-## Art & Tile Cabinet revision
-- Original generated, web-optimized Bramble sprite, Amethyst Owl glass figurine and Violet Parlour painted miniature scene.
-- The Parlour has a real open display tabletop; the earned figurine is placed on it.
-- Reworked plum velvet and antique brass playing surface and ceramic tile presentation throughout the game.
-- Classic Ivory tile set and an additional Violet Porcelain visual language, with blooms, leaves and botanical designs. All 42 physical face IDs and matching groups retain their original gameplay identity.
-- Tile Cabinet: Violet Porcelain unlocks when the first Amethyst Owl is collected, including for an existing player who already owns it.
-- Bramble reacts to matches, hints, victory and no-move states with short bespoke lines and lightweight motion. Reduced-motion preference remains respected. These are authored state reactions, not AI dialogue or separately rigged animation.
-- Versioned schema migration v2 → v3 for cosmetic tile set selection; no changes to puzzle generation or score.
-- Versioned service worker precaches all required local resources and requests a fresh cache on update.
-
-## Validation
-- 500 verified generated initial boards, deterministic seeds, legal match geometry, undo/shuffle and exactly-once reward checks.
-- Migration fixture produced using the original v0.1.0 engine; v0.2.0 accepts exact in-progress board, inventory, display, balance and preferences; changing tile set does not affect puzzle state or legal matches.
-- Invalid/unearned cosmetic set selection rejected.
-- Actual iPad upgrade, visual legibility, offline cache refresh and export/restore on the new build require device confirmation.
-
-## Future design backlog
-- Optional **Owl League / Ranked Battles** against clearly labeled simulated owl rivals, with rankings, fair challenge tuning, achievements and exclusive cosmetics.
-- Local-only simulation, no account, real multiplayer, cash purchases or online backend.
-- Bramble as supportive companion and competitive second with more expressive, context-specific reaction states.
-- More tile sets and collection/room content, after the present update is tested.
+# A Parliament of Treasures — v0.3.0
+## The Owl League and Curiosity Market
+- Optional ranked mode against three explicitly simulated rivals (Lord Montague, Beatrix, Lady Isadora), each using a deterministic schedule for 24 pairs on the same solvable Little Nook board. No remote players, accounts or network services.
+- Active-time competition: clock pauses when leaving the match or hiding the app, with time checkpointed on each move, pause, and approximately every 15 seconds. Hints add 10 seconds to competitive time; undo and shuffle are unavailable in ranked play. Finishing a lost match still earns Bookmarks. Concession awards none. Abrupt termination between checkpoints can lose a small amount of elapsed time.
+- Five ranks: Copper, Silver, Gold, Amethyst, Grand Parliament. Wins earn up to 15 points, ties 5, losses cost up to 5 (floor zero). Gentler rivals cap rank gains at Gold and Amethyst respectively. The difficulty, time targets and ranking economy are initial balance values, not calibrated to real player data.
+- Independent normal and ranked boards, persisted in the same local save. Simulated rival progress is determined by seeded pace and adjusted player time, not a network or AI opponent.
+- New 72-tile Library Steps layout and collectible Gilded Library tile set. Traditional matching identities are unchanged. Clear treasure hunts to discover Amethyst Owl, Violet Tea Service and Collected Poems in order; each unique object can be displayed on the Parlour tabletop. Collected Poems unlocks Gilded Library. Twilight Lamp is available for 40 earned Bookmarks in the Curiosity Market.
+- New original illustrated rivals and treasures, all bundled and optimized for offline use. Bramble reacts during ranked play and in results; the character's underlying sprite remains the same, with authored dialogue and lightweight animation.
+- Schema 4 migration preserves prior board, Bookmarks, inventory, display, tile choice and preferences; league progress starts at Copper.
+- 750 verified generated boards (250 each), v1/v2/v3 migration and separate ranked board, reward, market, collection and save checks. Physical iPad upgrade and playtesting remain necessary.
+- Next: balance with actual play, additional selectable furniture slots and rooms, more layouts and collection content, daily archive, distinct companion expression artwork.

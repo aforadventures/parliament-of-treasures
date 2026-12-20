@@ -1,8 +1,16 @@
-export const VERSION = '0.2.0';
-export const SAVE_VERSION = 3;
-export const TILE_SETS={classic:{name:'Classic Ivory'},violet:{name:'Violet Porcelain',requires:'amethyst-owl'}};
+export const VERSION = '0.3.0';
+export const SAVE_VERSION = 4;
+export const TILE_SETS={classic:{name:'Classic Ivory'},violet:{name:'Violet Porcelain',requires:'amethyst-owl'},bibliophile:{name:'Gilded Library',requires:'collected-poems'}};
 export function hasTileSet(state,id){return !!TILE_SETS[id]&&(!TILE_SETS[id].requires||state.owned.includes(TILE_SETS[id].requires));}
 export function selectTileSet(state,id){if(!hasTileSet(state,id))return null;return {...state,tileSet:id};}
+export const TREASURES={
+  'amethyst-owl':{name:'Amethyst Owl',art:'amethyst-owl.webp',description:'Violet glass, a little guardian for your home.',source:'Treasure Hunt'},
+  'violet-teapot':{name:'Violet Tea Service',art:'violet-teapot.webp',description:'A porcelain teapot, painted with violets and edged in gold.',source:'Treasure Hunt'},
+  'collected-poems':{name:'Collected Poems',art:'collected-poems.webp',description:'A shelf of well-loved volumes with gilt lettering.',source:'Treasure Hunt'},
+  'twilight-lamp':{name:'Twilight Lamp',art:'twilight-lamp.webp',description:'Amethyst stained glass and a warm antique brass base.',source:'Curiosity Market',price:40}
+};
+export function nextTreasure(state){return Object.keys(TREASURES).find(id=>!state.owned.includes(id)&&TREASURES[id].source==='Treasure Hunt')||null;}
+export function purchase(state,id){const t=TREASURES[id];if(!t?.price||state.owned.includes(id)||state.bookmarks<t.price)return null;return {...state,bookmarks:state.bookmarks-t.price,owned:[...state.owned,id]};}
 const EPS = 1e-6;
 export const FACES = {};
 for (let n = 1; n <= 9; n++) for (const [code, suit] of [['d','Dots'],['b','Bamboo'],['c','Characters']]) {
@@ -21,6 +29,7 @@ function stack(id,name,rects) {
 }
 export const LAYOUTS={
   petite:stack('petite','The Little Nook',[[0,0,8,4],[2,.5,4,3],[3,1,2,2]]),
+  library:stack('library','The Library Steps',[[0,0,10,5],[2,1,6,3],[4,1.5,2,2]]),
   grand:stack('grand','Grand Cabinet',[[0,0,12,8],[2,2,8,4],[4,2.5,4,3],[5,3,2,2]])
 };
 export function rng(seed) {let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a; t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};}
@@ -57,6 +66,7 @@ function pairGroups(faces,random){
 function makeFaces(layout,random){
   const regular=Object.values(FACES).filter(f=>f.group===f.id).map(f=>f.id);
   if(layout==='grand')return [...regular.flatMap(id=>[id,id,id,id]),'f1','f2','f3','f4','t1','t2','t3','t4'];
+  if(layout==='library')return [...regular.flatMap(id=>[id,id]),'f1','f2','t1','t2'];
   // 24 distinct regular matching groups; 48 physical tiles.
   return shuffled(regular,random).slice(0,24).flatMap(id=>[id,id]);
 }
@@ -89,9 +99,9 @@ export function generate(layout,seed){
 }
 export function newGame(layout,seed,id,hunt=false){
   const {tiles}=generate(layout,seed);
-  return {id,layout,seed,hunt,original:tiles,tiles,history:[],moves:0,hints:0,shuffles:0,completed:false};
+  return {id,layout,seed,hunt,treasure:hunt?'amethyst-owl':null,original:tiles,tiles,history:[],moves:0,hints:0,shuffles:0,completed:false};
 }
-export function freshState(seed,id){return {schema:SAVE_VERSION,bookmarks:0,totalClears:0,owned:[],display:null,motion:true,showFree:true,tileSet:'classic',game:newGame('petite',seed,id,true)};}
+export function freshState(seed,id){return {schema:SAVE_VERSION,bookmarks:0,totalClears:0,owned:[],display:null,motion:true,showFree:true,tileSet:'classic',league:freshLeague(),game:newGame('petite',seed,id,true)};}
 function copy(s){return structuredClone(s);}
 export function match(state,a,b){
   const g=state.game;
@@ -100,8 +110,8 @@ export function match(state,a,b){
   ng.history.push({tiles:ng.tiles,moves:ng.moves});
   ng.tiles=ng.tiles.filter(t=>t.id!==a&&t.id!==b);ng.moves++;
   if(!ng.tiles.length){
-    ng.completed=true;next.totalClears++;next.bookmarks+=ng.layout==='grand'?15:5;
-    if(ng.hunt&&!next.owned.includes('amethyst-owl'))next.owned.push('amethyst-owl');
+    ng.completed=true;next.totalClears++;next.bookmarks+=rewardFor(ng.layout);
+    if(ng.hunt&&ng.treasure&&!next.owned.includes(ng.treasure))next.owned.push(ng.treasure);
   }
   return next;
 }
@@ -118,17 +128,55 @@ export function reshuffle(state,seed){
   next.game.tiles=result.tiles;next.game.shuffles++;return next;
 }
 export function restart(state){if(state.game.completed)return null;const next=copy(state);Object.assign(next.game,{tiles:copy(next.game.original),history:[],moves:0,hints:0,shuffles:0});return next;}
-export function chooseLayout(state,layout,seed,id,hunt){const next=copy(state);next.game=newGame(layout,seed,id,hunt);return next;}
-export function place(state){if(!state.owned.includes('amethyst-owl'))return null;const next=copy(state);next.display=next.display?'': 'amethyst-owl';return next;}
-export function migrate(raw){let s=copy(raw);if(s.schema===1){s.showFree=true;s.schema=2;}if(s.schema===2){s.tileSet='classic';s.schema=3;}return s;}
+export function chooseLayout(state,layout,seed,id,hunt){const next=copy(state);next.game=newGame(layout,seed,id,hunt);next.game.treasure=hunt?nextTreasure(state):null;return next;}
+export function rewardFor(layout){return layout==='grand'?15:layout==='library'?10:5;}
+export function place(state,id='amethyst-owl'){if(!state.owned.includes(id))return null;return {...state,display:state.display===id?null:id};}
+export const RIVALS=[
+  {id:'montague',name:'Lord Montague',art:'montague.webp',description:'An old-fashioned gentleman with an alarming competitive streak.',seconds:9.5,cap:105},
+  {id:'beatrix',name:'Beatrix',art:'beatrix.webp',description:'A meticulous bookworm. Never underestimates a good endgame.',seconds:7.5,cap:195},
+  {id:'isadora',name:'Lady Isadora',art:'isadora.webp',description:'An icy champion with an immaculate winning record.',seconds:6.0,cap:Infinity}
+];
+export const RANKS=[{name:'Copper',min:0},{name:'Silver',min:45},{name:'Gold',min:105},{name:'Amethyst',min:195},{name:'Grand Parliament',min:320}];
+export function rankAt(points){return RANKS.findLast(r=>points>=r.min)||RANKS[0];}
+export function freshLeague(){return {points:0,best:0,wins:0,losses:0,draws:0,battle:null,last:null};}
+export function startBattle(state,rivalId,seed,id){
+  if(state.league.battle)return null;const rival=RIVALS.find(r=>r.id===rivalId);if(!rival)return null;
+  const game=newGame('petite',seed,id,false),random=rng(seed^0xa7c11fe3);let elapsed=0;
+  // Scripted virtual opponent following a verified solution, with a seeded pace per pair.
+  const schedule=Array.from({length:24},()=>Math.round(elapsed+=(rival.seconds*(.72+random()*.56))*1000));
+  return {...state,league:{...state.league,battle:{rivalId,game,schedule,elapsed:0}}};
+}
+export function opponentPairs(battle){return battle.schedule.filter(t=>t<=battle.elapsed+battle.game.hints*10000).length;}
+export function finishBattle(state,concede=false){
+  const b=state.league.battle;if(!b||(!concede&&!b.game.completed))return null;
+  const next=copy(state),l=next.league,adjusted=b.elapsed+b.game.hints*10000,opTime=b.schedule.at(-1),result=concede?'loss':adjusted<opTime?'win':adjusted===opTime?'draw':'loss';
+  const change=result==='win'?15:result==='draw'?5:-5,old=l.points;
+  const cap=RIVALS.find(r=>r.id===b.rivalId).cap;l.points=Math.max(0,l.points+(change>0?Math.max(0,Math.min(change,cap-l.points)):change));l.best=Math.max(l.best,l.points);l[result==='win'?'wins':result==='draw'?'draws':'losses']++;
+  const earned=concede?0:result==='win'?10:5;
+  next.bookmarks+=earned;if(!concede)next.totalClears++;
+  l.last={rivalId:b.rivalId,result,elapsed:b.elapsed,adjusted,opTime,change:l.points-old,earned,concede};l.battle=null;return next;
+}
+export function battleMatch(state,a,b,elapsed){
+  const battle=state.league.battle;if(!battle)return null;
+  const changed=match({...state,game:battle.game},a,b);if(!changed)return null;
+  const next={...state,league:{...state.league,battle:{...battle,game:changed.game,elapsed:Math.max(battle.elapsed,Math.round(elapsed))}}};
+  // Normal rewards are deliberately discarded — the League awards exactly once.
+  return changed.game.completed?finishBattle(next):next;
+}
+export function battleHint(state,elapsed){
+  const b=state.league.battle;if(!b||!legalMatches(b.game.tiles).length)return null;
+  return {...state,league:{...state.league,battle:{...b,elapsed:Math.max(b.elapsed,Math.round(elapsed)),game:{...b.game,hints:b.game.hints+1}}}};
+}
+export function migrate(raw){let s=copy(raw);if(s.schema===1){s.showFree=true;s.schema=2;}if(s.schema===2){s.tileSet='classic';s.schema=3;}if(s.schema===3){s.league=freshLeague();s.game.treasure=s.game.hunt&&!s.owned.includes('amethyst-owl')?'amethyst-owl':null;s.schema=4;}return s;}
 export function validateSave(raw){
   if(!raw||typeof raw!=='object')throw Error('Not a save file');
   const s=migrate(raw);
   const count=(x)=>Number.isSafeInteger(x)&&x>=0;
-  if(s.schema!==SAVE_VERSION||!count(s.bookmarks)||!count(s.totalClears)||!Array.isArray(s.owned)||s.owned.some(x=>x!=='amethyst-owl')||new Set(s.owned).size!==s.owned.length||
-    ![null,'','amethyst-owl'].includes(s.display)||(s.display&&!s.owned.includes(s.display))||typeof s.motion!=='boolean'||typeof s.showFree!=='boolean'||!hasTileSet(s,s.tileSet))throw Error('Invalid save fields');
-  const g=s.game,L=LAYOUTS[g?.layout];
-  if(!L||!Number.isInteger(g.seed)||g.seed<0||g.seed>0xffffffff||typeof g.id!=='string'||g.id.length>100||typeof g.hunt!=='boolean'||typeof g.completed!=='boolean'||!count(g.moves)||!count(g.hints)||!count(g.shuffles)||!Array.isArray(g.history)||g.history.length>1000)throw Error('Invalid puzzle');
+  if(s.schema!==SAVE_VERSION||!count(s.bookmarks)||!count(s.totalClears)||!Array.isArray(s.owned)||s.owned.some(x=>!Object.hasOwn(TREASURES,x))||new Set(s.owned).size!==s.owned.length||
+    (s.display!==null&&s.display!==''&&!s.owned.includes(s.display))||typeof s.motion!=='boolean'||typeof s.showFree!=='boolean'||!hasTileSet(s,s.tileSet))throw Error('Invalid save fields');
+  const checkGame=(g)=>{
+  const L=LAYOUTS[g?.layout];
+  if(!L||!Number.isInteger(g.seed)||g.seed<0||g.seed>0xffffffff||typeof g.id!=='string'||g.id.length>100||typeof g.hunt!=='boolean'||(g.treasure!==null&&(!g.hunt||!Object.hasOwn(TREASURES,g.treasure)||TREASURES[g.treasure].source!=='Treasure Hunt'))||typeof g.completed!=='boolean'||!count(g.moves)||!count(g.hints)||!count(g.shuffles)||!Array.isArray(g.history)||g.history.length>1000)throw Error('Invalid puzzle');
   const positions=new Map(L.pos.map(t=>[t.id,t]));
   const check=(tiles,full=false)=>{
     if(!Array.isArray(tiles)||tiles.length>L.pos.length||tiles.length%2||(full&&tiles.length!==L.pos.length))throw Error('Invalid tile count');
@@ -146,5 +194,20 @@ export function validateSave(raw){
   const withinOriginal=(list)=>{const counts={};for(const t of list){counts[t.face]=(counts[t.face]||0)+1;if(counts[t.face]>originalFaces[t.face])throw Error('Invalid tile inventory');}return list;};
   withinOriginal(tiles);
   const history=g.history.map(h=>{if(!count(h?.moves))throw Error('Invalid history');return {tiles:withinOriginal(check(h.tiles)),moves:h.moves};});
-  return {schema:SAVE_VERSION,bookmarks:s.bookmarks,totalClears:s.totalClears,owned:[...s.owned],display:s.display,motion:s.motion,showFree:s.showFree,tileSet:s.tileSet,game:{id:g.id,layout:g.layout,seed:g.seed,hunt:g.hunt,original,tiles,history,moves:g.moves,hints:g.hints,shuffles:g.shuffles,completed:g.completed}};
+  return {id:g.id,layout:g.layout,seed:g.seed,hunt:g.hunt,treasure:g.treasure,original,tiles,history,moves:g.moves,hints:g.hints,shuffles:g.shuffles,completed:g.completed};
+  };
+  const game=checkGame(s.game),l=s.league;
+  if(!l||!['points','best','wins','losses','draws'].every(k=>count(l[k]))||l.best<l.points)throw Error('Invalid league');
+  let battle=null,last=null;
+  if(l.battle!==null){
+    const b=l.battle,g=checkGame(b.game),r=RIVALS.find(r=>r.id===b.rivalId);
+    if(!r||g.layout!=='petite'||g.hunt||g.completed||g.treasure!==null||!count(b.elapsed)||b.elapsed>864000000||!Array.isArray(b.schedule)||g.shuffles!==0)throw Error('Invalid league battle');
+    const expected=startBattle({league:freshLeague()},r.id,g.seed,g.id).league.battle.schedule;
+    if(expected.length!==b.schedule.length||expected.some((t,i)=>t!==b.schedule[i]))throw Error('Invalid rival schedule');
+    battle={rivalId:r.id,game:g,schedule:expected,elapsed:b.elapsed};
+  }
+  if(l.last!==null){const a=l.last;if(!a||!RIVALS.some(r=>r.id===a.rivalId)||!['win','loss','draw'].includes(a.result)||!['elapsed','adjusted','opTime','earned'].every(k=>count(a[k]))||!Number.isInteger(a.change)||a.change < -5||a.change>15||typeof a.concede!=='boolean')throw Error('Invalid league result');
+    last={rivalId:a.rivalId,result:a.result,elapsed:a.elapsed,adjusted:a.adjusted,opTime:a.opTime,change:a.change,earned:a.earned,concede:a.concede};
+  }
+  return {schema:SAVE_VERSION,bookmarks:s.bookmarks,totalClears:s.totalClears,owned:[...s.owned],display:s.display,motion:s.motion,showFree:s.showFree,tileSet:s.tileSet,league:{points:l.points,best:l.best,wins:l.wins,losses:l.losses,draws:l.draws,battle,last},game};
 }

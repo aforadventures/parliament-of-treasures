@@ -1,5 +1,5 @@
-const CACHE='parliament-v0.2.0';
-const CORE=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/bramble-v2.webp','./assets/amethyst-owl.webp','./assets/violet-parlour.webp'];
+const CACHE='parliament-v0.3.0';
+const CORE=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/bramble-v2.webp','./assets/amethyst-owl.webp','./assets/violet-parlour.webp','./assets/montague.webp','./assets/beatrix.webp','./assets/isadora.webp','./assets/violet-teapot.webp','./assets/collected-poems.webp','./assets/twilight-lamp.webp'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE.map(path=>new Request(path,{cache:'reload'}))))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('parliament-v')&&name!==CACHE)await caches.delete(name);await self.clients.claim();})()));
 self.addEventListener('message',event=>{if(event.data==='SKIP_WAITING')self.skipWaiting();});

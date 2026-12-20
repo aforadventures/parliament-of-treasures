@@ -2,6 +2,23 @@ import * as E from './engine.mjs';
 const $=id=>document.getElementById(id);
 let state,db=null,selected=null,hinted=[],busy=false,saveLocked=false,owlReaction='',reactionTimer=0,activeTab='play',reg=null,resizeFrame=0;
 const clone=x=>structuredClone(x);
+let runSince=null;
+const ranked=()=>activeTab==='league-match';
+const currentGame=()=>ranked()?state?.league.battle?.game:state?.game;
+const elapsed=()=>Math.round((state?.league.battle?.elapsed||0)+(runSince===null?0:Math.max(0,performance.now()-runSince)));
+const timeLabel=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+const rivalFor=id=>E.RIVALS.find(r=>r.id===id);
+const artFor=id=>'./assets/'+E.TREASURES[id].art;
+function checkpoint(next=state,ms=elapsed()){if(!next.league.battle)return next;return {...next,league:{...next.league,battle:{...next.league.battle,elapsed:ms}}};}
+function updateRace(){
+  const b=state?.league.battle;if(!ranked()||!b)return;
+  const e=elapsed(), adjusted=e+b.game.hints*10000, pairs=b.schedule.filter(t=>t<=adjusted).length, yours=(48-b.game.tiles.length)/2;
+  $('raceTime').textContent=timeLabel(adjusted);$('raceTime').setAttribute('aria-label','Adjusted time '+timeLabel(adjusted));
+  $('yourMeter').style.width=(yours/24*100)+'%';$('rivalMeter').style.width=(pairs/24*100)+'%';
+  $('yourProgress').textContent=yours+' / 24 pairs'+(b.game.hints?' · +'+(b.game.hints*10)+'s':'');
+  $('rivalProgress').textContent=pairs===24?'Finished':pairs+' / 24 pairs';
+}
+
 const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const gameId=()=>crypto.randomUUID?.()||'g-'+Date.now()+'-'+rand();
 const status=(msg)=>{$('gameMessage').textContent=msg;$('settingsMessage').textContent=msg;};
@@ -21,6 +38,7 @@ async function commit(next,message='',restore=false){
 }
 function renderFace(face,tileSet=state?.tileSet||'classic'){
   if(tileSet==='violet')return renderViolet(face);
+  if(tileSet==='bibliophile')return renderBook(face);
 
   const d=document.createElement('div');d.className='face';const f=E.FACES[face];
   if(f.suit==='d'||f.suit==='b'){
@@ -50,10 +68,20 @@ function renderViolet(face){
   }
   return d;
 }
+function renderBook(face){
+  const f=E.FACES[face],d=document.createElement('div'),x=document.createElement('span'),label=document.createElement('span');
+  d.className='face book-face book-'+({d:'dot',b:'bamboo',c:'character'}[f.suit]||'honor');
+  x.className='book-symbol';label.className='book-label';
+  const honors={e:['☉','E'],s:['♜','S'],w:['☾','W'],n:['✧','N'],r:['♛','RD'],g:['❧','GD'],q:['◇','WD']};
+  if(f.n&&['d','b','c'].includes(f.suit)){x.textContent=f.n;label.textContent=({d:'COIN',b:'QUILL',c:'BOOK'})[f.suit];}
+  else if(f.suit==='honor'){[x.textContent,label.textContent]=honors[face];}
+  else{x.textContent=f.suit==='flower'?'✿':'✦';label.textContent=(f.suit==='flower'?'F':'S')+f.n;}
+  d.append(x,label);return d;
+}
 function previewSets(){
-  for(const [id,set] of [['classicPreview','classic'],['violetPreview','violet']]){
+  for(const [id,set] of [['classicPreview','classic'],['violetPreview','violet'],['bibliophilePreview','bibliophile']]){
     const root=$(id);root.replaceChildren();
-    for(const face of ['d3','b4','c6','r','f1']){const tile=document.createElement('div');tile.className='preview-tile '+(set==='violet'?'violet-tile':'');tile.appendChild(renderFace(face,set));root.appendChild(tile);}
+    for(const face of ['d3','b4','c6','r','f1']){const tile=document.createElement('div');tile.className='preview-tile '+(set!=='classic'?set+'-tile':'');tile.appendChild(renderFace(face,set));root.appendChild(tile);}
   }
 }
 function react(kind){
@@ -63,68 +91,153 @@ function react(kind){
   reactionTimer=setTimeout(()=>image.classList.remove('react-'+kind),850);
 }
 function renderBoard(){
-  const g=state?.game;if(!g||activeTab!=='play')return;
+  const g=currentGame();if(!g||!['play','league-match'].includes(activeTab))return;
   const board=$('board'),shell=$('boardShell'),layout=E.LAYOUTS[g.layout];
-  board.className=(g.layout==='grand'?'grand':'petite')+(state.tileSet==='violet'?' violet-board':'');board.replaceChildren();
+  board.className=g.layout+(state.tileSet==='violet'?' violet-board':'');board.replaceChildren();
   const width=shell.clientWidth,land=window.innerWidth>window.innerHeight;
   const w=Math.max(...layout.pos.map(t=>t.x+1)),h=Math.max(...layout.pos.map(t=>t.y+1)),maxZ=Math.max(...layout.pos.map(t=>t.z));
   const maxHeight=land?Math.max(260,window.innerHeight-285):Math.max(300,window.innerHeight-260);
-  const unit=Math.max(12,Math.min((width-24)/(w+maxZ*.13), (maxHeight-24)/(h*1.23+maxZ*.27)));
+  const unit=Math.max(12,Math.min((width-24)/(w+maxZ*.13), (maxHeight-24-(ranked()?70:0))/(h*1.23+maxZ*.27)));
   const tileH=unit*1.23,boardH=h*tileH+maxZ*unit*.20+22,boardW=w*unit+maxZ*unit*.13;
   board.style.height=boardH+'px';board.style.setProperty('--face-size',Math.max(9,unit*.46)+'px');board.style.setProperty('--depth',Math.max(2,unit*.08)+'px');
-  if(g.hunt&&!g.completed){const reveal=document.createElement('div');reveal.className='reveal';const image=document.createElement('img');image.src='./assets/amethyst-owl.webp';image.alt='';reveal.appendChild(image);board.appendChild(reveal);}
+  if(g.hunt&&g.treasure&&!g.completed){const reveal=document.createElement('div');reveal.className='reveal';const image=document.createElement('img');image.src=artFor(g.treasure);image.alt='';reveal.appendChild(image);board.appendChild(reveal);}
   const x0=(width-boardW)/2+maxZ*unit*.13,y0=11+maxZ*unit*.20;
   const sorted=[...g.tiles].sort((a,b)=>a.z-b.z||a.y-b.y||a.x-b.x);
   for(const t of sorted){
     const free=E.isFree(t,g.tiles),b=document.createElement('button');
-    b.className='tile'+(state.tileSet==='violet'?' violet-tile':'')+(!free&&state.showFree?' blocked':'')+(t.id===selected?' selected':'')+(hinted.includes(t.id)?' hinted':'');
+    b.className='tile'+(state.tileSet!=='classic'?' '+state.tileSet+'-tile':'')+(!free&&state.showFree?' blocked':'')+(t.id===selected?' selected':'')+(hinted.includes(t.id)?' hinted':'');
     b.style.cssText+=';left:'+ (x0+t.x*unit-t.z*unit*.13)+'px;top:'+ (y0+t.y*tileH-t.z*unit*.20)+'px;width:'+ (unit-1)+'px;height:'+ (tileH-2)+'px;z-index:'+(10+t.z*1000+Math.floor(t.y*20)+Math.floor(t.x))+';';
     b.dataset.tile=t.id;b.setAttribute('aria-label',E.FACES[t.face].label+(free?', available':', blocked'));
     b.setAttribute('aria-pressed',String(selected===t.id));b.setAttribute('aria-disabled',String(!free));
     b.appendChild(renderFace(t.face));b.addEventListener('click',()=>touch(t.id));board.appendChild(b);
   }
-  $('finish').hidden=!g.completed;
-  if(g.completed){$('finishText').textContent=(g.hunt?'The Amethyst Owl is safely in your collection. ':'')+'+'+(g.layout==='grand'?15:5)+' Bookmarks.';$('unlockText').hidden=!g.hunt;$('unlockText').textContent=g.hunt?'Violet Porcelain is available in the Tile Cabinet.':'';}
-  
+  $('finish').hidden=!g.completed||ranked();
+  if(g.completed&&!ranked()){
+    const t=g.treasure&&E.TREASURES[g.treasure];$('finishArt').hidden=!t;if(t)$('finishArt').src=artFor(g.treasure);
+    $('finishText').textContent=(t?t.name+' is safely in your collection. ':'')+'+'+E.rewardFor(g.layout)+' Bookmarks.';
+    $('unlockText').hidden=!['amethyst-owl','collected-poems'].includes(g.treasure);$('unlockText').textContent=g.treasure==='amethyst-owl'?'Violet Porcelain is available in the Tile Cabinet.':'Gilded Library is available in the Tile Cabinet.';
+  }
 }
+function renderLeague(){
+  const l=state.league,rank=E.rankAt(l.points),i=E.RANKS.indexOf(rank),next=E.RANKS[i+1];
+  $('rankName').textContent=rank.name;$('rankProgress').textContent=l.points+' points'+(next?' · '+(next.min-l.points)+' to '+next.name:' · Highest rank');
+  $('rankMeter').style.width=(next?(l.points-rank.min)/(next.min-rank.min)*100:100)+'%';
+  $('leagueWins').textContent=l.wins;$('leagueLosses').textContent=l.losses;$('leagueDraws').textContent=l.draws;$('leagueBest').textContent=l.best;
+  $('battleResume').hidden=!l.battle;if(l.battle)$('resumeText').textContent='Against '+rivalFor(l.battle.rivalId).name+' · '+(48-l.battle.game.tiles.length)/2+' / 24 pairs cleared.';
+  $('leagueGreeting').textContent=l.last?.result==='win'?'Bramble: A magnificent victory. Shall we humble another?':l.last?.result==='loss'?'Bramble: Hmph. We shall have our revenge.':'Bramble: A little friendly rivalry, shall we?';
+  const result=$('leagueResult');result.hidden=!l.last;result.replaceChildren();
+  if(l.last){const a=l.last;result.className='league-result '+a.result;
+    const title=document.createElement('h3'),p=document.createElement('p'),detail=document.createElement('p');title.textContent=a.concede?'Match conceded':a.result==='win'?'Victory!':a.result==='draw'?'A perfect tie':'A worthy rival';
+    p.textContent=(a.concede?'You left the match.':('You: '+timeLabel(a.adjusted)+' · '+rivalFor(a.rivalId).name+': '+timeLabel(a.opTime)))+' · '+(a.change>=0?'+':'')+a.change+' rank points · +'+a.earned+' Bookmarks';
+    detail.textContent=a.result==='win'?'“I daresay that owl underestimated us.” — Bramble':a.result==='loss'?'“We’ll take the next one.” — Bramble':'“An exceptionally close contest.” — Bramble';result.append(title,p,detail);
+  }
+  $('rivalCatalog').replaceChildren();
+  for(const [i,r] of E.RIVALS.entries()){
+    const card=document.createElement('article');card.className='rival-card';
+    const img=document.createElement('img');img.src='./assets/'+r.art;img.alt=r.name;
+    const h=document.createElement('h3');h.textContent=r.name;const diff=document.createElement('p');diff.className='difficulty';diff.textContent=['Gentle pace · rank points to Gold','Steady pace · rank points to Amethyst','Swift pace · all ranks'][i];
+    const desc=document.createElement('p');desc.textContent=r.description;
+    const btn=document.createElement('button');btn.className='primary';btn.textContent='Challenge';btn.disabled=!!l.battle;btn.onclick=()=>beginBattle(r.id);
+    card.append(img,h,diff,desc,btn);$('rivalCatalog').append(card);
+  }
+}
+function renderCollection(){
+  const display=state.display;$('displayImg').hidden=!display;if(display){$('displayImg').src=artFor(display);$('displayImg').alt=E.TREASURES[display].name;}
+  $('emptySlot').hidden=!!display;$('displaySlot').disabled=!state.owned.length;
+  $('collectionCount').textContent=state.owned.length+' of '+Object.keys(E.TREASURES).length+' treasures discovered';
+  for(const id of ['treasureCatalog','marketCatalog'])$(id).replaceChildren();
+  for(const [id,t] of Object.entries(E.TREASURES)){
+    const owns=state.owned.includes(id),market=!!t.price&&!owns,card=document.createElement('article');card.className='treasure-card'+(!owns?' locked':'')+(display===id?' displayed':'');
+    const img=document.createElement('img');img.src=artFor(id);img.alt=t.name;const title=document.createElement('h3');title.textContent=t.name;
+    const source=document.createElement('p');source.className='treasure-source';source.textContent=owns?(display===id?'On display':'Collected'):market?t.price+' Bookmarks':'Treasure Hunt';
+    const desc=document.createElement('p');desc.textContent=t.description;const btn=document.createElement('button');btn.className=market?'primary':'secondary';
+    btn.textContent=owns?(display===id?'Remove':'Display'):market?'Buy for '+t.price:'Not discovered';btn.disabled=market?state.bookmarks<t.price:!owns;
+    btn.onclick=()=>market?buyTreasure(id):displayTreasure(id);
+    card.append(img,title,source,desc,btn);$(market?'marketCatalog':'treasureCatalog').append(card);
+  }
+  if(!$('marketCatalog').children.length){const p=document.createElement('p');p.className='muted';p.textContent='All current market treasures collected.';$('marketCatalog').append(p);}
+}
+async function displayTreasure(id){const next=E.place(state,id);if(next)await commit(next,next.display?'Treasure displayed.':'Treasure returned to your collection.');}
+async function buyTreasure(id){const next=E.purchase(state,id);if(next)await commit(next,'A lovely addition to your collection.');}
 function render(){
-  if(!state)return;const g=state.game;document.body.classList.toggle('no-motion',!state.motion);
-  $('balance').textContent=state.bookmarks;$('modeTitle').textContent=g.hunt?'TREASURE HUNT':'CLASSIC MAHJONG';$('layoutTitle').textContent=E.LAYOUTS[g.layout].name;
+  if(!state)return;const g=currentGame()||state.game,isRanked=ranked(),b=state.league.battle;document.body.classList.toggle('no-motion',!state.motion);document.body.classList.toggle('race-mode',isRanked);
+  $('balance').textContent=state.bookmarks;$('modeTitle').textContent=isRanked?'OWL LEAGUE':g.hunt?'TREASURE HUNT':'CLASSIC MAHJONG';$('layoutTitle').textContent=isRanked?'Against '+rivalFor(b.rivalId).name:E.LAYOUTS[g.layout].name;
+  $('raceStrip').hidden=!isRanked;$('pauseBattle').hidden=!isRanked;$('newGame').hidden=isRanked;$('undo').hidden=isRanked;$('shuffle').hidden=isRanked;$('restart').hidden=isRanked;$('concede').hidden=!isRanked;
+  if(isRanked){$('raceRivalArt').src='./assets/'+rivalFor(b.rivalId).art;$('raceRival').textContent=rivalFor(b.rivalId).name+' (simulated)';updateRace();}$('hint').textContent=isRanked?'Hint (+10s)':'Hint';
   const pairs=E.legalMatches(g.tiles).length;$('boardSummary').textContent=g.tiles.length+' tiles remaining · '+pairs+' available '+(pairs===1?'pair':'pairs');
   $('hint').disabled=g.completed||pairs===0;$('undo').disabled=g.completed||!g.history.length;$('shuffle').disabled=g.completed;$('restart').disabled=g.completed;
-  $('discoveryText').textContent=g.completed?(g.hunt?'A lovely find! Visit the Parlour.':'A cleared board, beautifully done.'):(g.hunt?'Clear the tiles to discover the treasure beneath.':'Enjoy a classic, uninterrupted puzzle.');
-  $('owlText').textContent=g.completed?'A splendid victory!':pairs===0?'Hmm… even a clever owl needs a shuffle.':owlReaction||'I have a good feeling about this puzzle.';
-  const owns=state.owned.includes('amethyst-owl');$('ownership').textContent=owns?'Discovered! A violet glass owl for your Parlour.':'Complete a treasure hunt to discover this keepsake.';
-  $('placeBtn').disabled=!owns;$('placeBtn').textContent=state.display?'Remove':'Display';$('displayImg').hidden=!state.display;$('emptySlot').hidden=!!state.display;$('displaySlot').disabled=!owns;
+  $('discoveryLabel').textContent=isRanked?'THE RIVALRY':'THE DISCOVERY';$('discoveryText').textContent=isRanked?'The first to clear the board wins. Finish even if your rival wins to earn Bookmarks.':g.completed?(g.treasure?'A lovely find! Visit the Parlour.':'A cleared board, beautifully done.'):(g.treasure?'Uncover '+E.TREASURES[g.treasure].name+'.':g.hunt?'Your collection is growing. Earn Bookmarks for future finds.':'Enjoy a classic, uninterrupted puzzle.');
+  $('owlText').textContent=g.completed?'A splendid victory!':pairs===0?'Hmm… even a clever owl needs a shuffle.':owlReaction||(isRanked?'Let us show them how it is done.':'I have a good feeling about this puzzle.');
+  // Render only the visible catalogs so each tap remains fast.
+  if(activeTab==='house')renderCollection();if(activeTab==='league')renderLeague();
   const violetAvailable=E.hasTileSet(state,'violet');
   $('selectClassic').disabled=state.tileSet==='classic';$('selectClassic').textContent=state.tileSet==='classic'?'In use':'Use Classic Ivory';
   $('selectViolet').disabled=!violetAvailable||state.tileSet==='violet';$('selectViolet').textContent=!violetAvailable?'Locked':state.tileSet==='violet'?'In use':'Use Violet Porcelain';
-  $('violetUnlock').hidden=violetAvailable;document.querySelectorAll('.set-card').forEach(c=>c.classList.toggle('active-set',c.dataset.set===state.tileSet));
+  $('violetUnlock').hidden=violetAvailable;const libraryAvailable=E.hasTileSet(state,'bibliophile');$('selectBibliophile').disabled=!libraryAvailable||state.tileSet==='bibliophile';$('selectBibliophile').textContent=!libraryAvailable?'Locked':state.tileSet==='bibliophile'?'In use':'Use Gilded Library';$('bibliophileUnlock').hidden=libraryAvailable;document.querySelectorAll('.set-card').forEach(c=>c.classList.toggle('active-set',c.dataset.set===state.tileSet));
   $('motion').checked=state.motion;$('showFree').checked=state.showFree;renderBoard();
 }
 async function touch(id){
-  if(busy||!state)return;const g=state.game,t=g.tiles.find(t=>t.id===id);if(!t||g.completed)return;
+  if(busy||!state)return;const g=currentGame(),t=g.tiles.find(t=>t.id===id);if(!t||g.completed)return;
   if(!E.isFree(t,g.tiles)){status('That tile is blocked. Clear the tiles above it or open one side.');return;}
   if(selected===id){selected=null;hinted=[];renderBoard();return;}
   if(selected===null){selected=id;hinted=[];renderBoard();return;}
-  const first=selected;selected=null;hinted=[];const next=E.match(state,first,id);
-  if(next){const lines=['Nicely spotted!','An excellent match.','Oh, clever!','Onward, my friend.'];owlReaction=lines[next.game.moves%lines.length];const ok=await commit(next,next.game.completed?'Puzzle complete!':E.legalMatches(next.game.tiles).length?'':'No available pairs. Undo a move, shuffle or restart.');if(ok)react(next.game.completed?'win':E.legalMatches(next.game.tiles).length?'match':'stuck');}
-  else {selected=id;status('Choose a matching free tile.');renderBoard();}
+  const first=selected;selected=null;hinted=[];const leagueMode=ranked(),now=elapsed(),next=leagueMode?E.battleMatch(state,first,id,now):E.match(state,first,id);
+  if(next){
+    if(leagueMode&&!next.league.battle){runSince=null;switchView('league',false);const ok=await commit(next,'Match complete!');if(!ok){switchView('league-match');}else if(state.motion){const image=document.querySelector('.league-banner img');image.classList.add(next.league.last.result==='win'?'league-celebrate':'league-bow');setTimeout(()=>image.classList.remove('league-celebrate','league-bow'),900);}return;}
+    const ng=leagueMode?next.league.battle.game:next.game;
+    const lines=leagueMode?['Splendid. Keep your talons sharp!','An excellent match.','That rival had better watch out.','Onward, champion.']:['Nicely spotted!','An excellent match.','Oh, clever!','Onward, my friend.'];
+    owlReaction=lines[ng.moves%lines.length];if(leagueMode)runSince=null;
+    const ok=await commit(next,ng.completed?'Puzzle complete!':E.legalMatches(ng.tiles).length?'':'No available pairs. Undo a move, shuffle or restart.');
+    if(leagueMode&&!document.hidden)runSince=performance.now();
+    if(ok)react(ng.completed?'win':E.legalMatches(ng.tiles).length?'match':'stuck');
+  }else {selected=id;status('Choose a matching free tile.');renderBoard();}
 }
-function switchTab(tab){activeTab=tab;document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==tab);document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')});render();}
+function switchView(tab,renderNow=true){
+  activeTab=tab;document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==(tab==='league-match'?'play':tab));
+  document.querySelectorAll('.tab').forEach(b=>{const selected=b.dataset.tab===(tab==='league-match'?'league':tab);b.classList.toggle('active',selected);b.setAttribute('aria-current',selected?'page':'false')});
+  selected=null;hinted=[];owlReaction='';if(ranked()&&!document.hidden)runSince=performance.now();if(renderNow)render();
+}
+async function switchTab(tab){
+  if(!state||busy)return;
+  if(ranked()&&state.league.battle){const next=checkpoint();runSince=null;if(!await commit(next,'')){runSince=performance.now();return;}}
+  switchView(tab);
+}
+async function beginBattle(rival){
+  if(busy)return;const next=E.startBattle(state,rival,rand(),gameId());
+  if(next&&await commit(next,''))switchView('league-match');
+}
+async function concedeBattle(){
+  if(busy||!state.league.battle||!confirm('Concede this ranked match? You will lose up to 5 rank points. Your ordinary Mahjong puzzle is unaffected.'))return;
+  const next=E.finishBattle(checkpoint(),true);runSince=null;const before=activeTab;switchView('league',false);
+  if(!await commit(next,'')&&before==='league-match')switchView('league-match');
+}
+$('pauseBattle').onclick=()=>switchTab('league');
+$('resumeBattle').onclick=()=>{if(!busy&&state.league.battle)switchView('league-match');};
+$('concede').onclick=concedeBattle;$('lobbyConcede').onclick=concedeBattle;
 document.querySelectorAll('.tab').forEach(x=>x.addEventListener('click',()=>switchTab(x.dataset.tab)));
-$('newGame').onclick=()=>{if(!state||busy)return;$('newDialog').showModal();};
+setInterval(()=>{if(ranked()&&state?.league.battle)updateRace();},250);
+setInterval(async()=>{if(!ranked()||busy||document.hidden||runSince===null||!state?.league.battle)return;const next=checkpoint();runSince=null;busy=true;try{if(db&&!saveLocked){await dbWrite(next);state=next;}}catch{}finally{busy=false;if(ranked()&&!document.hidden)runSince=performance.now();}},15000);
+document.addEventListener('visibilitychange',async()=>{
+  if(!ranked()||!state?.league.battle)return;
+  if(document.hidden){if(runSince!==null&&!busy){const next=checkpoint();runSince=null;await commit(next,'');}}
+  else if(runSince===null&&!busy)runSince=performance.now();
+});
+$('newGame').onclick=()=>{if(!state||busy)return;$('huntTarget').textContent=E.nextTreasure(state)?'Next hunt: '+E.TREASURES[E.nextTreasure(state)].name:'Treasure Hunts now earn Bookmarks.';$('newDialog').showModal();};
 $('playAgain').onclick=async()=>{if(busy)return;selected=null;hinted=[];owlReaction='';await commit(E.chooseLayout(state,state.game.layout,rand(),gameId(),state.game.hunt),'');};
 $('visitParlour').onclick=()=>switchTab('house');
 $('newDialog').addEventListener('close',async()=>{if($('newDialog').returnValue!=='start'||!state||busy)return;const data=new FormData($('newDialog').querySelector('form'));selected=null;hinted=[];owlReaction='';try{await commit(E.chooseLayout(state,data.get('layout'),rand(),gameId(),data.get('hunt')==='yes'),'');}catch(e){status('Could not generate a puzzle. Try another layout.')}}); 
-$('hint').onclick=async()=>{if(busy)return;const pairs=E.legalMatches(state.game.tiles);if(!pairs.length)return;const next=clone(state);next.game.hints++;hinted=pairs[0];selected=null;owlReaction='I spy a pair…';if(await commit(next,'These two tiles can be matched. A hint shows a legal pair, not a guaranteed winning move.'))react('hint');};
+$('hint').onclick=async()=>{if(busy)return;const g=currentGame(),pairs=E.legalMatches(g.tiles);if(!pairs.length)return;
+  const mode=ranked(),next=mode?E.battleHint(state,elapsed()):clone(state);if(!mode)next.game.hints++;else runSince=null;
+  hinted=pairs[0];selected=null;owlReaction=mode?'I spy a pair. We can still catch them!':'I spy a pair…';
+  if(await commit(next,mode?'Hint used: 10 seconds added to your ranked time.':'These two tiles can be matched. A hint shows a legal pair, not a guaranteed winning move.'))react('hint');if(mode&&!document.hidden)runSince=performance.now();
+};
 $('undo').onclick=async()=>{selected=null;hinted=[];await commit(E.undo(state),'Last board change undone.');};
 $('shuffle').onclick=async()=>{if(busy)return;selected=null;hinted=[];const next=E.reshuffle(state,rand());if(!next){status('This position could not be shuffled into a verified solution. Undo or restart to recover.');return;}await commit(next,'Remaining tiles reshuffled into a verified solvable arrangement.');};
 $('restart').onclick=async()=>{if(confirm('Restart this puzzle from its original arrangement?')){selected=null;hinted=[];await commit(E.restart(state),'Puzzle restarted.');}};
-async function display(){const next=E.place(state);if(next)await commit(next,next.display?'Your owl is on display.':'Treasure returned to your collection.');}
-$('displaySlot').onclick=display;$('placeBtn').onclick=display;
+$('displaySlot').onclick=()=>{if(state.display)displayTreasure(state.display);else if(state.owned.length)displayTreasure(state.owned[0]);};
 $('selectClassic').onclick=()=>commit(E.selectTileSet(state,'classic'),'Classic Ivory selected.');
 $('selectViolet').onclick=()=>commit(E.selectTileSet(state,'violet'),'Violet Porcelain selected.');
+$('selectBibliophile').onclick=()=>commit(E.selectTileSet(state,'bibliophile'),'Gilded Library selected.');
 previewSets();
 for(const key of ['motion','showFree'])$(key).onchange=async e=>{if(!state)return;const next=clone(state);next[key]=e.target.checked;await commit(next,'Preference saved.');};
 $('exportSave').onclick=()=>{if(!state)return;const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Parliament-of-Treasures-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status('Backup file prepared. Keep it somewhere safe in Files.');};
@@ -139,7 +252,7 @@ async function setupPWA(){
     reg=await navigator.serviceWorker.register('./sw.js');
     const show=async()=>{
       const active=await navigator.serviceWorker.ready;
-      const cacheNames=await caches.keys();const latest=cacheNames.includes('parliament-v0.2.0')&&await (async()=>{const c=await caches.open('parliament-v0.2.0');const core=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/bramble-v2.webp','./assets/amethyst-owl.webp','./assets/violet-parlour.webp'];return (await Promise.all(core.map(u=>c.match(new URL(u,location.href).href)))).every(Boolean);})();
+      const cacheNames=await caches.keys();const latest=cacheNames.includes('parliament-v0.3.0')&&await (async()=>{const c=await caches.open('parliament-v0.3.0');const core=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png','./assets/bramble-v2.webp','./assets/amethyst-owl.webp','./assets/violet-parlour.webp','./assets/montague.webp','./assets/beatrix.webp','./assets/isadora.webp','./assets/violet-teapot.webp','./assets/collected-poems.webp','./assets/twilight-lamp.webp'];return (await Promise.all(core.map(u=>c.match(new URL(u,location.href).href)))).every(Boolean);})();
       $('offlineStatus').textContent=active.active&&latest&&navigator.serviceWorker.controller?'Offline cache ready for this version. Test by launching in airplane mode.':'Installation in progress; keep the app open while content downloads.';
       $('updateBtn').hidden=!reg.waiting;
     };
