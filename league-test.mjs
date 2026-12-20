@@ -26,7 +26,7 @@ for(const target of ['violet-teapot','collected-poems']){
   for(const p of E.generate('library',65).solution)s=E.match(s,...p);
   assert(s.owned.includes(target));assert.deepEqual(E.validateSave(s),s);
 }
-assert.equal(E.nextTreasure(s),null);assert(E.hasTileSet(s,'bibliophile'));
+assert.equal(E.nextTreasure(s),'owl-clock');assert(E.hasTileSet(s,'bibliophile'));
 s={...s,bookmarks:40};s=E.purchase(s,'twilight-lamp');assert.equal(s.bookmarks,0);assert.equal(E.purchase(s,'twilight-lamp'),null);s=E.place(s,'twilight-lamp');assert.equal(s.display,'twilight-lamp');assert.deepEqual(E.validateSave(s),s);
 assert.throws(()=>E.validateSave({...s,league:{...s.league,points:-1}}));
 console.log('PASS: v3 migration, independent league board, deterministic rival, hint penalty, save round-trip, win/loss/concession payouts, exact-once rewards, hunts, market, placement and Gilded Library.');

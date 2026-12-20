@@ -1,6 +1,6 @@
-# A Parliament of Treasures — Owl League v0.3.0
+# A Parliament of Treasures — Daily Puzzles & The Library v0.4.0
 
-See **RELEASE-NOTES.md** for the current revision. Run `node tests.mjs && node upgrade-test.mjs && node league-test.mjs` to verify the engine and migration. The original feasibility information below is retained as historical context; some feature descriptions and counts below are superseded by the release notes.
+See **RELEASE-NOTES.md** for the current revision. Run `node tests.mjs && node upgrade-test.mjs && node league-test.mjs && node daily-room-test.mjs` to verify the engine and migration. The original feasibility information below is retained as historical context; some feature descriptions and counts below are superseded by the release notes.
 
 This is a deliberately small **working-candidate technical prototype**, not the finished game. It is designed to prove the iPad installation, rendering, Mahjong rules, reward transaction, local save and offline architecture before substantial art production.
 

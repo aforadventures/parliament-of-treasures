@@ -1,5 +1,5 @@
-export const VERSION = '0.3.0';
-export const SAVE_VERSION = 4;
+export const VERSION = '0.4.0';
+export const SAVE_VERSION = 5;
 export const TILE_SETS={classic:{name:'Classic Ivory'},violet:{name:'Violet Porcelain',requires:'amethyst-owl'},bibliophile:{name:'Gilded Library',requires:'collected-poems'}};
 export function hasTileSet(state,id){return !!TILE_SETS[id]&&(!TILE_SETS[id].requires||state.owned.includes(TILE_SETS[id].requires));}
 export function selectTileSet(state,id){if(!hasTileSet(state,id))return null;return {...state,tileSet:id};}
@@ -7,10 +7,23 @@ export const TREASURES={
   'amethyst-owl':{name:'Amethyst Owl',art:'amethyst-owl.webp',description:'Violet glass, a little guardian for your home.',source:'Treasure Hunt'},
   'violet-teapot':{name:'Violet Tea Service',art:'violet-teapot.webp',description:'A porcelain teapot, painted with violets and edged in gold.',source:'Treasure Hunt'},
   'collected-poems':{name:'Collected Poems',art:'collected-poems.webp',description:'A shelf of well-loved volumes with gilt lettering.',source:'Treasure Hunt'},
-  'twilight-lamp':{name:'Twilight Lamp',art:'twilight-lamp.webp',description:'Amethyst stained glass and a warm antique brass base.',source:'Curiosity Market',price:40}
+  'twilight-lamp':{name:'Twilight Lamp',art:'twilight-lamp.webp',description:'Amethyst stained glass and a warm antique brass base.',source:'Curiosity Market',price:40},
+  'owl-clock':{name:'Owl Mantel Clock',art:'owl-clock.webp',description:'A beautifully engraved antique brass timepiece.',source:'Treasure Hunt'},
+  'violet-journal':{name:'Pressed Violet Journal',art:'violet-journal.webp',description:'A book of keepsakes, earned through seven daily puzzle clears.',source:'Daily Puzzles'},
+  'magnifier':{name:'Antiquarian’s Lens',art:'magnifier.webp',description:'A brass magnifying glass for studying little treasures.',source:'Curiosity Market',price:55},
+  'owl-bookend':{name:'Owl Bookend',art:'owl-bookend.webp',description:'A carved walnut owl, ever watchful over your books.',source:'Treasure Hunt'}
 };
 export function nextTreasure(state){return Object.keys(TREASURES).find(id=>!state.owned.includes(id)&&TREASURES[id].source==='Treasure Hunt')||null;}
 export function purchase(state,id){const t=TREASURES[id];if(!t?.price||state.owned.includes(id)||state.bookmarks<t.price)return null;return {...state,bookmarks:state.bookmarks-t.price,owned:[...state.owned,id]};}
+export const COLLECTIONS=[
+  {id:'violet-heirlooms',name:'Violet Heirlooms',items:['amethyst-owl','violet-teapot','owl-clock'],reward:20},
+  {id:'bookish-finds',name:'The Booklover’s Cabinet',items:['collected-poems','twilight-lamp','violet-journal','magnifier','owl-bookend'],reward:35}
+];
+export const SLOTS={'parlour-table':{name:'Parlour table',room:'parlour'},'library-table':{name:'Library side table',room:'library'},'library-shelf':{name:'Library shelf',room:'library'},'library-desk':{name:'Writing desk',room:'library'}};
+export function libraryUnlocked(s){return s.owned.includes('collected-poems');}
+export function slotUnlocked(s,id){return !!SLOTS[id]&&(SLOTS[id].room==='parlour'||libraryUnlocked(s));}
+export function emptyRooms(display=null){return {'parlour-table':display||null,'library-table':null,'library-shelf':null,'library-desk':null};}
+export function claimCollection(s,id){const c=COLLECTIONS.find(c=>c.id===id);if(!c||s.claimed.includes(id)||!c.items.every(t=>s.owned.includes(t)))return null;return {...s,bookmarks:s.bookmarks+c.reward,claimed:[...s.claimed,id]};}
 const EPS = 1e-6;
 export const FACES = {};
 for (let n = 1; n <= 9; n++) for (const [code, suit] of [['d','Dots'],['b','Bamboo'],['c','Characters']]) {
@@ -101,7 +114,7 @@ export function newGame(layout,seed,id,hunt=false){
   const {tiles}=generate(layout,seed);
   return {id,layout,seed,hunt,treasure:hunt?'amethyst-owl':null,original:tiles,tiles,history:[],moves:0,hints:0,shuffles:0,completed:false};
 }
-export function freshState(seed,id){return {schema:SAVE_VERSION,bookmarks:0,totalClears:0,owned:[],display:null,motion:true,showFree:true,tileSet:'classic',league:freshLeague(),game:newGame('petite',seed,id,true)};}
+export function freshState(seed,id){return {schema:SAVE_VERSION,bookmarks:0,totalClears:0,owned:[],display:null,motion:true,showFree:true,tileSet:'classic',rooms:emptyRooms(),claimed:[],daily:freshDaily(),league:freshLeague(),game:newGame('petite',seed,id,true)};}
 function copy(s){return structuredClone(s);}
 export function match(state,a,b){
   const g=state.game;
@@ -130,7 +143,42 @@ export function reshuffle(state,seed){
 export function restart(state){if(state.game.completed)return null;const next=copy(state);Object.assign(next.game,{tiles:copy(next.game.original),history:[],moves:0,hints:0,shuffles:0});return next;}
 export function chooseLayout(state,layout,seed,id,hunt){const next=copy(state);next.game=newGame(layout,seed,id,hunt);next.game.treasure=hunt?nextTreasure(state):null;return next;}
 export function rewardFor(layout){return layout==='grand'?15:layout==='library'?10:5;}
-export function place(state,id='amethyst-owl'){if(!state.owned.includes(id))return null;return {...state,display:state.display===id?null:id};}
+export function place(state,id='amethyst-owl',slot='parlour-table'){
+  if(!state.owned.includes(id)||!slotUnlocked(state,slot))return null;
+  const rooms={...state.rooms},same=rooms[slot]===id;
+  for(const key of Object.keys(rooms))if(rooms[key]===id)rooms[key]=null;
+  if(!same)rooms[slot]=id;
+  return {...state,rooms,display:rooms['parlour-table']};
+}
+export function removeFromSlot(state,slot){if(!slotUnlocked(state,slot)||!state.rooms[slot])return null;const rooms={...state.rooms,[slot]:null};return {...state,rooms,display:rooms['parlour-table']};}
+export function freshDaily(){return {active:null,completed:{}};}
+export function dateValid(date){return typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>='2020-01-01'&&date<='2099-12-31'&&Number.isFinite(Date.parse(date+'T00:00:00Z'))&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date;}
+export function dailySpec(date){
+  if(!dateValid(date))throw Error('Invalid puzzle date');
+  const day=Math.floor(Date.parse(date+'T00:00:00Z')/86400000);
+  const layout=['petite','library','petite','library','petite','grand','library'][day%7];
+  return {layout,seed:Math.imul(day^0x9dcf571f,0x85ebca6b)>>>0};
+}
+export function startDaily(s,date,today){if(!dateValid(date)||!dateValid(today)||date>today||Object.hasOwn(s.daily.completed,date))return null;
+  if(s.daily.active?.date===date)return s;
+  const spec=dailySpec(date);return {...s,daily:{...s.daily,active:{date,game:newGame(spec.layout,spec.seed,'daily-'+date,false)}}};
+}
+export function updateDaily(s,action,...args){
+  const d=s.daily.active;if(!d)return null;
+  let changed;const proxy={...s,game:d.game};
+  if(action==='match')changed=match(proxy,...args);
+  else if(action==='undo')changed=undo(proxy);
+  else if(action==='shuffle')changed=reshuffle(proxy,...args);
+  else if(action==='restart')changed=restart(proxy);
+  else if(action==='hint'&&legalMatches(d.game.tiles).length)changed={...proxy,game:{...d.game,hints:d.game.hints+1}};
+  if(!changed)return null;
+  if(!changed.game.completed)return {...s,daily:{...s.daily,active:{date:d.date,game:changed.game}}};
+  if(Object.hasOwn(s.daily.completed,d.date))return null;
+  const count=Object.keys(s.daily.completed).length+1,bonus=count%7===0?10:0,reward=15+bonus,owned=[...s.owned];
+  if(count>=7&&!owned.includes('violet-journal'))owned.push('violet-journal');
+  return {...s,owned,totalClears:s.totalClears+1,bookmarks:s.bookmarks+reward,daily:{active:null,completed:{...s.daily.completed,[d.date]:{hints:changed.game.hints,shuffles:changed.game.shuffles,reward}}}};
+}
+
 export const RIVALS=[
   {id:'montague',name:'Lord Montague',art:'montague.webp',description:'An old-fashioned gentleman with an alarming competitive streak.',seconds:9.5,cap:105},
   {id:'beatrix',name:'Beatrix',art:'beatrix.webp',description:'A meticulous bookworm. Never underestimates a good endgame.',seconds:7.5,cap:195},
@@ -167,7 +215,7 @@ export function battleHint(state,elapsed){
   const b=state.league.battle;if(!b||!legalMatches(b.game.tiles).length)return null;
   return {...state,league:{...state.league,battle:{...b,elapsed:Math.max(b.elapsed,Math.round(elapsed)),game:{...b.game,hints:b.game.hints+1}}}};
 }
-export function migrate(raw){let s=copy(raw);if(s.schema===1){s.showFree=true;s.schema=2;}if(s.schema===2){s.tileSet='classic';s.schema=3;}if(s.schema===3){s.league=freshLeague();s.game.treasure=s.game.hunt&&!s.owned.includes('amethyst-owl')?'amethyst-owl':null;s.schema=4;}return s;}
+export function migrate(raw){let s=copy(raw);if(s.schema===1){s.showFree=true;s.schema=2;}if(s.schema===2){s.tileSet='classic';s.schema=3;}if(s.schema===3){s.league=freshLeague();s.game.treasure=s.game.hunt&&!s.owned.includes('amethyst-owl')?'amethyst-owl':null;s.schema=4;}if(s.schema===4){s.rooms=emptyRooms(s.display);s.display=s.rooms['parlour-table'];s.claimed=[];s.daily=freshDaily();s.schema=5;}return s;}
 export function validateSave(raw){
   if(!raw||typeof raw!=='object')throw Error('Not a save file');
   const s=migrate(raw);
@@ -209,5 +257,19 @@ export function validateSave(raw){
   if(l.last!==null){const a=l.last;if(!a||!RIVALS.some(r=>r.id===a.rivalId)||!['win','loss','draw'].includes(a.result)||!['elapsed','adjusted','opTime','earned'].every(k=>count(a[k]))||!Number.isInteger(a.change)||a.change < -5||a.change>15||typeof a.concede!=='boolean')throw Error('Invalid league result');
     last={rivalId:a.rivalId,result:a.result,elapsed:a.elapsed,adjusted:a.adjusted,opTime:a.opTime,change:a.change,earned:a.earned,concede:a.concede};
   }
-  return {schema:SAVE_VERSION,bookmarks:s.bookmarks,totalClears:s.totalClears,owned:[...s.owned],display:s.display,motion:s.motion,showFree:s.showFree,tileSet:s.tileSet,league:{points:l.points,best:l.best,wins:l.wins,losses:l.losses,draws:l.draws,battle,last},game};
+  const rooms=s.rooms,roomItems=[];
+  if(!rooms||Object.keys(rooms).length!==Object.keys(SLOTS).length||Object.keys(SLOTS).some(k=>!Object.hasOwn(rooms,k)||(rooms[k]!==null&&(!s.owned.includes(rooms[k])||!slotUnlocked(s,k)))))throw Error('Invalid room display');
+  for(const id of Object.values(rooms))if(id!==null)roomItems.push(id);
+  if(new Set(roomItems).size!==roomItems.length||rooms['parlour-table']!==s.display)throw Error('Inconsistent display');
+  if(!Array.isArray(s.claimed)||new Set(s.claimed).size!==s.claimed.length||s.claimed.some(id=>!COLLECTIONS.find(c=>c.id===id&&c.items.every(t=>s.owned.includes(t)))))throw Error('Invalid collection rewards');
+  const d=s.daily;if(!d||!d.completed||typeof d.completed!=='object'||Array.isArray(d.completed))throw Error('Invalid daily records');
+  const completed={};
+  for(const [date,r] of Object.entries(d.completed)){
+    if(!dateValid(date)||!r||!count(r.hints)||!count(r.shuffles)||![15,25].includes(r.reward))throw Error('Invalid daily record');
+    completed[date]={hints:r.hints,shuffles:r.shuffles,reward:r.reward};
+  }
+  let active=null;if(d.active!==null){const a=d.active;if(!a||!dateValid(a.date)||Object.hasOwn(completed,a.date))throw Error('Invalid active daily');
+    const spec=dailySpec(a.date),g=checkGame(a.game);if(g.layout!==spec.layout||g.seed!==spec.seed||g.id!=='daily-'+a.date||g.hunt||g.completed)throw Error('Daily board differs from date');
+    active={date:a.date,game:g};}
+  return {schema:SAVE_VERSION,bookmarks:s.bookmarks,totalClears:s.totalClears,owned:[...s.owned],display:s.display,rooms:{...rooms},claimed:[...s.claimed],daily:{active,completed},motion:s.motion,showFree:s.showFree,tileSet:s.tileSet,league:{points:l.points,best:l.best,wins:l.wins,losses:l.losses,draws:l.draws,battle,last},game};
 }
